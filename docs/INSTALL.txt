@@ -17,7 +17,7 @@ DAILY USE
 
 DASHBOARD (right-click the extension icon -> "Open job dashboard", or bookmark it)
 - Home:         today's count vs goal, totals, upcoming calls/interviews, prep progress
-- Applications: every job; tap one to update status, next step, and add call notes
+- Applications: every job; tap one to update status, next step, add call notes, and attach/open the resume + JD you sent
 - Resumes:      your master + tailored versions (attach the file); see where each was sent
 - Prep:         the preparation checklist
 - Materials:    upload your prep files (PDF, notes, Word) by topic; click a file to read it

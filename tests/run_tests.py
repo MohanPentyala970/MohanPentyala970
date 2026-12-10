@@ -104,6 +104,23 @@ async def main():
             n = await d.evaluate("chrome.storage.local.get('state').then(x => x.state.apps.filter(a => a.company === 'AdapNeo').length)")
             check("paste: fallback box adds a second job", n == 2 and await d.locator(".app").count() == 5, n)
 
+            await d.locator(".app", has_text="Globex").click()
+            await d.set_input_files(".frow[data-slot=resume] input", {"name": "Globex_resume.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 fake"})
+            await d.set_input_files(".frow[data-slot=jd] input", {"name": "Globex_JD.txt", "mimeType": "text/plain", "buffer": b"Globex JD text"})
+            await d.click("#saveBtn"); await asyncio.sleep(0.3)
+            st = await d.evaluate("chrome.storage.local.get(null).then(x => { const a = x.state.apps.find(a => a.company === 'Globex'); return { files: a.files, keys: Object.keys(x).filter(k => k.startsWith('af:' + a.id)).length }; })")
+            check("app files: resume + JD saved", st["keys"] == 2 and st["files"]["jd"]["fileName"] == "Globex_JD.txt", st)
+            check("app files: card shows paperclip", "📎 resume + JD" in await d.locator(".app", has_text="Globex").inner_text())
+            await d.locator(".app", has_text="Globex").click()
+            async with ctx.expect_page() as pi:
+                await d.click(".frow[data-slot=jd] .fopen")
+            v = await pi.value; await v.wait_for_load_state()
+            check("app files: JD opens", "Globex JD text" in await v.inner_text("body")); await v.close()
+            await d.screenshot(path=str(OUT / "app-files.png"))
+            await d.click("#delBtn"); await d.click("#delBtn"); await asyncio.sleep(0.3)
+            left = await d.evaluate("chrome.storage.local.get(null).then(x => Object.keys(x).filter(k => k.startsWith('af:')).length)")
+            check("app files: removed with application", left == 0, left)
+
             await d.click("nav button[data-tab=resumes]")
             check("resumes: 2 cards", await d.locator(".res").count() == 2)
             await d.screenshot(path=str(OUT / "resumes.png"))

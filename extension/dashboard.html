@@ -82,6 +82,10 @@
   <label>Resume sent<select name="resume"></select></label>
   <label>Next step<input name="next" placeholder="e.g. L1 technical round"></label>
   <label>Next step date<input name="nextDate" type="date"></label>
+  <div class="full files">
+    <div class="frow" data-slot="resume"><span class="flabel">Resume sent</span><span class="fname sub"></span><button type="button" class="btn ghost fopen">Open</button><label class="btn ghost fpick">Attach<input type="file" accept=".pdf,.doc,.docx" hidden></label></div>
+    <div class="frow" data-slot="jd"><span class="flabel">Job description</span><span class="fname sub"></span><button type="button" class="btn ghost fopen">Open</button><label class="btn ghost fpick">Attach<input type="file" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" hidden></label></div>
+  </div>
   <div class="full log">
     <b>Call & interview notes</b>
     <div id="logList"></div>
@@ -134,7 +138,7 @@
 <dialog id="mdlg"><div class="menu">
   <div class="dlg-head"><b>Backup & export</b><button class="icon-btn" id="mClose">✕</button></div>
   <button class="mi" id="copyPhone"><b>Copy for phone view</b><span>Paste into the online tracker's Import box</span></button>
-  <button class="mi" id="exportJson"><b>Download backup</b><span>Do this once a week. Prep material files are not included, so keep your originals.</span></button>
+  <button class="mi" id="exportJson"><b>Download backup</b><span>Do this once a week. Attached files (prep materials, resume and JD files on applications) are not included, so keep your originals.</span></button>
   <label class="mi"><b>Restore / import backup</b><span>Choose a backup file</span><input type="file" id="importFile" accept=".json,application/json" hidden></label>
   <button class="mi" id="exportCsv"><b>Export to Excel</b><span>Only if you ever need a spreadsheet</span></button>
   <p id="mMsg" class="sub"></p>

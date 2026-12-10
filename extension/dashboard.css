@@ -71,3 +71,7 @@ summary{cursor:pointer;color:var(--mute);font-weight:600;font-size:13px}
 .mi span{color:var(--mute);font-size:13px}
 @media (max-width:560px){.form{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.files{border:1px solid var(--line);border-radius:10px;padding:4px 10px}
+.frow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--line)}.frow:first-child{border-top:0}
+.frow .flabel{font-weight:600;font-size:13px;width:120px;flex:none}.frow .fname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow .btn{padding:4px 10px;font-size:13px}

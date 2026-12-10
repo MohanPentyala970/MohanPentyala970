@@ -24,7 +24,8 @@ docs/job-search-plan.md  The job-search advice checklist this tool supports
   state = {
     apps: [{ id, created, date (YYYY-MM-DD local), company, role, location, experience, salary,
              source, status, type, resume (resume *name*), contact, link, jd, notes,
-             next, nextDate, log: [{ at: ISO, text }] }],
+             next, nextDate, log: [{ at: ISO, text }],
+             files?: { resume?: {fileName,fileType,size}, jd?: {...} } }],   // bytes under "af:<appId>:<slot>"
     resumes: [{ id, name, target, notes, fileName, fileType, fileData (data: URL), created, auto? }],
     checks: { [prepItemId]: true },   // Prep tab checklist
     materials: [{ id, topic, name, fileName, fileType, size, created, opened? }],  // Materials tab (metadata only)
@@ -32,7 +33,7 @@ docs/job-search-plan.md  The job-search advice checklist this tool supports
     settings: { saveJdFile, lastResume, lastType }
   }
   ```
-  Material file bytes live under their own keys `mat:<id>` (data: URL), not in `state`, so routine saves stay small;
+  Material file bytes live under their own keys `mat:<id>` (and per-application files under `af:<appId>:resume|jd`) (data: URL), not in `state`, so routine saves stay small;
   they are not part of the JSON backup.
   Keep these keys and ids stable — existing user data must keep loading. Change shape only with a migration in `loadState()`.
 - `store.js` — shared constants (`STATUSES`, `SOURCES`, `TYPES`) and helpers (`loadState`, `saveState`,
@@ -44,7 +45,8 @@ docs/job-search-plan.md  The job-search advice checklist this tool supports
 - `background.js` — context menus: "Save job (selected text as JD)", "Save this job" (open popup as a
   window with `?tabId=`), "Open job dashboard" on the action icon. Shortcut: Alt+Shift+S (`_execute_action`).
 - `dashboard.*` — 5 tabs only: **Home** (today vs goal, 14-day bars, 4 KPIs, coming-up, prep progress),
-  **Applications** (status-group chips + search, edit dialog with call/interview log; extra fields under
+  **Applications** (status-group chips + search, edit dialog with Resume sent / Job description file slots
+  (Attach/Open/Replace; Open falls back to the Resumes-tab file or the pasted JD text) and call/interview log; extra fields under
   "More details"), **Resumes** (versions + attached file, "sent to N companies"), **Prep** (checklist), **Materials** (uploaded prep files grouped by topic;
   PDF/text/images open in a new tab, Office files download).
   **Paste from Claude** (Applications tab): reads the clipboard (`clipboardRead`), falls back to a paste box, and
@@ -87,7 +89,7 @@ have not been verified** — real markup changes often. When a field comes back 
 page HTML as a new fixture, fix the selector in `extractJob()`, and add an assertion.
 
 ## Status / backlog
-Done: extension v1.2.0 (clipper, dashboard, resumes, prep, materials, paste-from-Claude, backup/CSV), web tracker with import.
+Done: extension v1.3.0 (clipper, dashboard, resumes, prep, materials, per-job files, paste-from-Claude, backup/CSV), web tracker with import.
 Next (in priority order):
 1. Verify extractor on live Naukri, LinkedIn (/jobs/view and /jobs/search?currentJobId=), and a few
    career portals (Workday, Greenhouse, Lever, Darwinbox); add fixtures + selector fixes.

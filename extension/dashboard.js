@@ -115,7 +115,7 @@ function renderApps() {
   A.forEach(a => {
     const c = el("div", "app"), l = el("div");
     l.append(el("div", "co", a.company + (a.role ? " — " + a.role : "")),
-      el("div", "meta", [a.source, a.date && new Date(a.date + "T00:00").toLocaleDateString([], { day: "numeric", month: "short" }), a.resume && "Resume: " + a.resume, a.next && "Next: " + a.next].filter(Boolean).join(" · ")));
+      el("div", "meta", [a.source, a.date && new Date(a.date + "T00:00").toLocaleDateString([], { day: "numeric", month: "short" }), a.resume && "Resume: " + a.resume, a.files && (a.files.resume || a.files.jd) && "📎 " + [a.files.resume && "resume", a.files.jd && "JD"].filter(Boolean).join(" + "), a.next && "Next: " + a.next].filter(Boolean).join(" · ")));
     c.append(l, el("span", pillClass(a.status), a.status)); c.onclick = () => openApp(a.id); L.append(c);
   });
 }
@@ -214,15 +214,19 @@ function renderMaterials() {
   });
 }
 $("#mq").addEventListener("input", renderMaterials);
+// Open a file kept as a data: URL. PDF/text/images open in a tab; Office files download.
+async function openData(data, fileName, fileType) {
+  let b = await (await fetch(data)).blob();
+  if (/\.(txt|md)$/i.test(fileName)) b = new Blob([b], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(b);
+  if (VIEWABLE.test(fileType || "") || VIEWABLE.test(fileName)) window.open(url, "_blank");
+  else { const a = document.createElement("a"); a.href = url; a.download = fileName; a.click(); }
+  setTimeout(() => URL.revokeObjectURL(url), 600000);
+}
 async function openMatFile(m) {
   const key = "mat:" + m.id, data = (await chrome.storage.local.get(key))[key];
   if (!data) { alert("This file isn't stored on this computer any more. Upload it again."); return; }
-  let b = await (await fetch(data)).blob();
-  if (/\.(txt|md)$/i.test(m.fileName)) b = new Blob([b], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(b);
-  if (VIEWABLE.test(m.fileType || "") || VIEWABLE.test(m.fileName)) window.open(url, "_blank");
-  else { const a = document.createElement("a"); a.href = url; a.download = m.fileName; a.click(); }
-  setTimeout(() => URL.revokeObjectURL(url), 600000);
+  await openData(data, m.fileName, m.fileType);
   m.opened = new Date().toISOString(); persist(); renderMaterials();
 }
 function openMat(id) {
@@ -260,7 +264,35 @@ function render() { renderHome(); renderApps(); renderResumes(); renderPrep(); r
 const F = $("#frm");
 function fill(sel, opts) { sel.replaceChildren(...opts.map(v => { const o = el("option", "", v || "— none —"); o.value = v; return o; })); }
 fill(F.source, SOURCES); fill(F.status, STATUSES); fill(F.type, TYPES);
-let editing = null, draftLog = [];
+let editing = null, draftLog = [], draftFiles = {}, pendingFiles = {};
+// Per-application files: metadata in app.files[slot], bytes under "af:<appId>:<slot>".
+const SLOTS = ["resume", "jd"];
+function renderSlots() {
+  const a = S.apps.find(x => x.id === editing) || {};
+  document.querySelectorAll(".frow").forEach(row => {
+    const slot = row.dataset.slot, f = draftFiles[slot], name = row.querySelector(".fname"), open = row.querySelector(".fopen");
+    const rv = slot === "resume" && S.resumes.find(r => r.name === F.resume.value && r.fileData);
+    const jdText = slot === "jd" && F.jd.value.trim();
+    name.textContent = f ? f.fileName + (pendingFiles[slot] ? " (not saved yet)" : "") : rv ? rv.fileName + " (from Resumes: " + rv.name + ")" : jdText ? "Pasted text only" : "No file";
+    open.hidden = !(f || rv || jdText);
+    row.querySelector(".fpick").firstChild.textContent = f ? "Replace" : "Attach";
+  });
+}
+document.querySelectorAll(".frow").forEach(row => {
+  const slot = row.dataset.slot;
+  row.querySelector("input[type=file]").onchange = async e => { const file = e.target.files[0]; if (!file) return;
+    pendingFiles[slot] = await readUrl(file); draftFiles[slot] = { fileName: file.name, fileType: file.type, size: file.size }; e.target.value = ""; renderSlots(); };
+  row.querySelector(".fopen").onclick = async () => {
+    const f = draftFiles[slot];
+    if (f) { const key = `af:${editing}:${slot}`, data = pendingFiles[slot] || (await chrome.storage.local.get(key))[key];
+      if (data) return openData(data, f.fileName, f.fileType); alert("This file isn't stored on this computer any more. Attach it again."); return; }
+    const rv = slot === "resume" && S.resumes.find(r => r.name === F.resume.value && r.fileData);
+    if (rv) return openData(rv.fileData, rv.fileName, rv.fileType);
+    const co = F.company.value.trim() || "Job";
+    openData("data:text/plain;charset=utf-8," + encodeURIComponent(jdFileText(Object.assign({}, ...FIELDS.map(k => ({ [k]: F[k].value }))))), co + "_JD.txt", "text/plain");
+  };
+});
+F.resume.addEventListener("change", renderSlots); F.jd.addEventListener("input", renderSlots);
 const FIELDS = ["company", "role", "status", "resume", "next", "nextDate", "source", "date", "location", "experience", "salary", "type", "contact", "link", "notes", "jd"];
 function renderLog() {
   const box = $("#logList"); box.replaceChildren();
@@ -274,6 +306,7 @@ function openApp(id) {
   fill(F.resume, [""].concat(names));
   FIELDS.forEach(f => F[f].value = a[f] || "");
   draftLog = (a.log || []).slice(); renderLog(); $("#logText").value = "";
+  draftFiles = Object.assign({}, a.files || {}); pendingFiles = {}; renderSlots();
   $("#dlgTitle").textContent = id ? a.company : "Add application";
   const link = $("#openLink"); if (/^https?:\/\//.test(a.link || "")) { link.href = a.link; link.hidden = false; } else link.hidden = true;
   $("#delBtn").hidden = !id; F.querySelector("details").open = !id;
@@ -283,14 +316,17 @@ $("#addBtn").onclick = () => openApp();
 $("#cancelBtn").onclick = () => $("#dlg").close();
 $("#logAdd").onclick = () => { const t = $("#logText").value.trim(); if (!t) return; draftLog.push({ at: new Date().toISOString(), text: t }); $("#logText").value = ""; renderLog(); };
 $("#logText").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#logAdd").click(); } });
-F.addEventListener("submit", e => {
+F.addEventListener("submit", async e => {
   e.preventDefault(); const o = {}; FIELDS.forEach(f => o[f] = F[f].value.trim());
+  const id = editing || newId();
+  for (const slot of Object.keys(pendingFiles)) await chrome.storage.local.set({ [`af:${id}:${slot}`]: pendingFiles[slot] });
+  o.files = draftFiles;
   const pending = $("#logText").value.trim(); if (pending) draftLog.push({ at: new Date().toISOString(), text: pending });
   if (editing) {
     const a = S.apps.find(x => x.id === editing);
     if (a.status !== o.status) draftLog.push({ at: new Date().toISOString(), text: `Status: ${a.status} → ${o.status}` });
     Object.assign(a, o, { log: draftLog });
-  } else S.apps.push(Object.assign({ id: newId(), created: new Date().toISOString(), log: draftLog.concat([{ at: new Date().toISOString(), text: "Added manually as " + o.status }]) }, o));
+  } else S.apps.push(Object.assign({ id, created: new Date().toISOString(), log: draftLog.concat([{ at: new Date().toISOString(), text: "Added manually as " + o.status }]) }, o));
   $("#dlg").close(); render(); persist();
 });
 function armDelete(btn, fn) {
@@ -298,7 +334,7 @@ function armDelete(btn, fn) {
   btn.onclick = () => { if (!armed) { armed = true; btn.textContent = "Click again to delete"; setTimeout(() => { armed = false; btn.textContent = "Delete"; }, 3000); return; }
     armed = false; btn.textContent = "Delete"; fn(); };
 }
-armDelete($("#delBtn"), () => { S.apps = S.apps.filter(x => x.id !== editing); $("#dlg").close(); render(); persist(); });
+armDelete($("#delBtn"), () => { chrome.storage.local.remove(SLOTS.map(sl => `af:${editing}:${sl}`)); S.apps = S.apps.filter(x => x.id !== editing); $("#dlg").close(); render(); persist(); });
 
 // MENU: backup / export
 $("#menuBtn").onclick = () => { $("#mMsg").textContent = ""; $("#mdlg").showModal(); };
