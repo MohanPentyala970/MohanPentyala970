@@ -47,6 +47,8 @@ docs/job-search-plan.md  The job-search advice checklist this tool supports
   **Applications** (status-group chips + search, edit dialog with call/interview log; extra fields under
   "More details"), **Resumes** (versions + attached file, "sent to N companies"), **Prep** (checklist), **Materials** (uploaded prep files grouped by topic;
   PDF/text/images open in a new tab, Office files download).
+  **Paste from Claude** (Applications tab): reads the clipboard (`clipboardRead`), falls back to a paste box, and
+  merges via `mergeData()` (same as backup import). Accepts `{apps:[...]}`, an array, or one job object, even in ``` fences.
   Backup/phone-sync/CSV export live behind the "⋯" menu. Listens to `chrome.storage.onChanged` for live updates.
 - "Saved (not applied)" status is excluded from applied counts everywhere.
 - JD text files are written to `Downloads/JobHunt/<Company>/<Role>_<date>.txt` via `chrome.downloads`.
@@ -58,6 +60,13 @@ and the page republishes itself (`claude.use("artifact").publish(html)`). Data f
 "⋯ → Copy for phone view" and pasting into the web tracker's Import box (merge by id / normalised link).
 The artifact sandbox blocks network calls, so there is no automatic sync. Editing this file here does
 **not** update the published page — it must be republished from a claude.ai chat.
+
+## Adding a job for Mohan (he sends a JD / says "I applied to X")
+Claude can't write to his Chrome storage. Reply with ONE ```json block he copies, then he clicks
+**Paste from Claude** on the Applications tab. Shape: `{"apps":[{ id, company, role, date, source, status,
+type, resume, contact, link, location, experience, salary, jd, notes, next, nextDate, log:[{at,text}] }]}`
+(only `company` is required; give a stable `id` like `company-role-date` so re-pasting updates instead of duplicating).
+Never commit his job data or resume to this repo — it is public.
 
 ## Conventions
 - UI rule: **clear and simple over feature-rich.** Don't add tabs, charts or fields without a clear need;
@@ -78,7 +87,7 @@ have not been verified** — real markup changes often. When a field comes back 
 page HTML as a new fixture, fix the selector in `extractJob()`, and add an assertion.
 
 ## Status / backlog
-Done: extension v1.1.0 (clipper, dashboard, resumes, prep, materials, backup/CSV), web tracker with import.
+Done: extension v1.2.0 (clipper, dashboard, resumes, prep, materials, paste-from-Claude, backup/CSV), web tracker with import.
 Next (in priority order):
 1. Verify extractor on live Naukri, LinkedIn (/jobs/view and /jobs/search?currentJobId=), and a few
    career portals (Workday, Greenhouse, Lever, Darwinbox); add fixtures + selector fixes.

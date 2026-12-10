@@ -94,6 +94,16 @@ async def main():
             check("edit: status saved", a["status"] == "Recruiter call", a["status"])
             check("edit: log has note + status change", [l["text"] for l in a["log"]] == ["HR call done", "Status: Applied → Recruiter call"], a["log"])
 
+            job = '```json\n{"company": "AdapNeo", "role": "QA Engineer", "source": "Email", "resume": "Master_v1"}\n```'
+            await d.evaluate("t => navigator.clipboard.writeText(t)", job)
+            await d.click("#pasteBtn"); await asyncio.sleep(0.3)
+            check("paste: job added from clipboard", await d.locator(".app").count() == 4, await d.inner_text("#pasteMsg"))
+            await d.evaluate("navigator.clipboard.writeText('hello')")
+            await d.click("#pasteBtn"); await d.fill("#pText", job.replace("QA Engineer", "Senior QA")); await d.click("#pfrm button[type=submit]")
+            await asyncio.sleep(0.3)
+            n = await d.evaluate("chrome.storage.local.get('state').then(x => x.state.apps.filter(a => a.company === 'AdapNeo').length)")
+            check("paste: fallback box adds a second job", n == 2 and await d.locator(".app").count() == 5, n)
+
             await d.click("nav button[data-tab=resumes]")
             check("resumes: 2 cards", await d.locator(".res").count() == 2)
             await d.screenshot(path=str(OUT / "resumes.png"))

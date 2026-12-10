@@ -319,16 +319,42 @@ $("#exportCsv").onclick = () => {
   const rows = S.apps.map(a => cols.map(c => c === "log" ? esc((a.log || []).map(l => l.at.slice(0, 10) + ": " + l.text).join("\n")) : esc(a[c])).join(","));
   download(`JobHunt_${todayISO()}.csv`, "﻿" + [cols.join(",")].concat(rows).join("\r\n"), "text/csv");
 };
+// Merge jobs/resumes from a backup file or from text Claude prepared. Same job = same id or same normalised link.
+function mergeData(data) {
+  let added = 0, updated = 0;
+  data.apps.forEach(x => { const m = S.apps.find(a => a.id === x.id || (x.link && normUrl(a.link) === normUrl(x.link)));
+    if (m) { Object.assign(m, x, { id: m.id }); updated++; }
+    else { S.apps.push(Object.assign({ id: x.id || newId(), created: new Date().toISOString(), date: todayISO(), status: "Applied", log: [] }, x)); added++; } });
+  (data.resumes || []).forEach(r => { const m = S.resumes.find(x => x.id === r.id || x.name === r.name); if (m) Object.assign(m, r, { id: m.id }); else S.resumes.push(r); });
+  Object.assign(S.checks, data.checks || {}); if (data.goal) S.goal = data.goal;
+  persist(); render(); return { added, updated };
+}
+// Accepts {apps:[...]}, [...] or a single job object, optionally wrapped in ``` fences.
+function parsePasted(text) {
+  const t = (text || "").replace(/```(json)?/g, "").trim(); const d = JSON.parse(t.slice(t.search(/[[{]/)));
+  const data = Array.isArray(d) ? { apps: d } : Array.isArray(d.apps) ? d : d.company ? { apps: [d] } : null;
+  if (!data || !data.apps.every(a => a && a.company)) throw new Error("this isn't job data from Claude");
+  return data;
+}
+function pasteText(text) {
+  const msg = $("#pasteMsg"); msg.hidden = false;
+  try { const d = parsePasted(text), r = mergeData(d);
+    msg.textContent = `Added ${r.added}, updated ${r.updated}: ${d.apps.map(a => a.company).join(", ")}`; msg.style.color = "var(--good)"; chip = "all"; $("#q").value = ""; renderApps(); return true; }
+  catch (err) { msg.textContent = "Couldn't add: " + err.message + ". Copy Claude's whole block and try again."; msg.style.color = "var(--bad)"; return false; }
+}
+$("#pasteBtn").onclick = async () => {
+  let text = ""; try { text = await navigator.clipboard.readText(); } catch (e) {}
+  if (text && /"company"/.test(text)) { pasteText(text); return; }
+  $("#pText").value = ""; $("#pdlg").showModal();
+};
+$("#pCancel").onclick = () => $("#pdlg").close();
+$("#pfrm").addEventListener("submit", e => { e.preventDefault(); if (pasteText($("#pText").value)) $("#pdlg").close(); });
+
 $("#importFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const data = JSON.parse(await f.text()); if (!Array.isArray(data.apps)) throw new Error("not a backup file");
-    let added = 0, updated = 0;
-    data.apps.forEach(x => { const m = S.apps.find(a => a.id === x.id || (x.link && normUrl(a.link) === normUrl(x.link)));
-      if (m) { Object.assign(m, x, { id: m.id }); updated++; } else { S.apps.push(Object.assign({ id: x.id || newId() }, x)); added++; } });
-    (data.resumes || []).forEach(r => { const m = S.resumes.find(x => x.id === r.id || x.name === r.name); if (m) Object.assign(m, r, { id: m.id }); else S.resumes.push(r); });
-    Object.assign(S.checks, data.checks || {}); if (data.goal) S.goal = data.goal;
-    persist(); render(); $("#mMsg").textContent = `Restored: ${added} new, ${updated} updated.`;
+    const { added, updated } = mergeData(data); $("#mMsg").textContent = `Restored: ${added} new, ${updated} updated.`;
   } catch (err) { $("#mMsg").textContent = "Couldn't import: " + err.message; }
   e.target.value = "";
 };
