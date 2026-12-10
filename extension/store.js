@@ -1,6 +1,6 @@
 // Shared data helpers (popup + dashboard). All data stays in chrome.storage.local on this computer.
 const STATUSES = ["Saved (not applied)", "Applied", "Shortlisted / viewed", "Recruiter call", "Interview scheduled", "Interview done", "Offer", "Rejected", "No response"];
-const SOURCES = ["Naukri", "LinkedIn", "Career portal", "Referral", "Instahyre", "foundit", "Consultant / recruiter", "Other"];
+const SOURCES = ["Naukri", "LinkedIn", "Career portal", "Referral", "Email", "Instahyre", "foundit", "Consultant / recruiter", "Other"];
 const TYPES = ["Product", "Service", "Startup", "Other"];
 
 async function loadState() {

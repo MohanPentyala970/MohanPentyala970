@@ -124,7 +124,7 @@ S.apps=S.apps||[];S.checks=S.checks||{};S.goal=S.goal||20;
 try{const ls=localStorage.getItem('jht_state');if(ls&&!S.apps.length&&!Object.keys(S.checks).length){S=JSON.parse(ls)}}catch(e){}
 
 const STATUSES=["Saved (not applied)","Applied","Shortlisted / viewed","Recruiter call","Interview scheduled","Interview done","Offer","Rejected","No response"];
-const SOURCES=["Naukri","LinkedIn","Career portal","Referral","Instahyre","foundit","Consultant / recruiter","Other"];
+const SOURCES=["Naukri","LinkedIn","Career portal","Referral","Email","Instahyre","foundit","Consultant / recruiter","Other"];
 const RESPONDED=new Set(["Shortlisted / viewed","Recruiter call","Interview scheduled","Interview done","Offer","Rejected"]);
 const INTERVIEW=new Set(["Interview scheduled","Interview done","Offer"]);
 
