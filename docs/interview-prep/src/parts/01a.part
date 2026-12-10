@@ -5,12 +5,19 @@
 <h1>Playwright + TypeScript + Playwright MCP</h1>
 <div class="subtitle">Interview preparation book · written from a senior QE architect's view · tuned to Mohan's resume (AI QE / SDET Lead, 13+ yrs)</div>
 
-<div class="box"><b>How to use this book.</b> Read sections 1–4 first (concepts + framework). Type out the code in section 4 and 5 once yourself — interviewers often ask you to write a Page Object or a login test live. Sections 9–11 are pure Q&amp;A: read them aloud. Section 12 is your 15-minute revision before the call.</div>
+<div class="box"><b>How to use this book.</b> Start with <b>Part A (theory)</b> – it explains what Playwright is, how it works inside, and why it beats older tools; read it like a story. Then <b>Part B</b>: sections 1–4 (concepts + framework); type out the code in sections 4 and 5 once yourself – interviewers often ask you to write a Page Object or a login test live. Sections 9–11 are Q&amp;A: read them aloud. Section 12 is your 15-minute revision before the call.</div>
 
 <h3>Contents</h3>
+<p><b>Part A – Theory</b></p>
+<ul class="toc">
+<li>A.1 What is Playwright · A.2 Why it was created · A.3 How it works (architecture)</li>
+<li>A.4 What happens inside one click · A.5 How a test run works · A.6 Mini glossary</li>
+<li>A.7 Advantages · A.8 Limitations · A.9 Selenium vs Playwright · A.10 Talking points</li>
+</ul>
+<p><b>Part B – Hands-on &amp; interview</b></p>
 <ol class="toc">
 <li>Playwright in 2 minutes – what to say first</li>
-<li>Architecture &amp; core concepts (browser, context, page, auto-wait, locators)</li>
+<li>Core concepts in practice (hierarchy, locators, auto-wait, assertions, timeouts)</li>
 <li>Setup &amp; command cheat sheet</li>
 <li>Framework design – folder structure + full code (config, pages, fixtures, auth, API, data)</li>
 <li>Login scenario – test case design + complete automated tests</li>
@@ -23,6 +30,197 @@
 <li>Last-15-minutes revision sheet + questions to ask the interviewer</li>
 </ol>
 
+
+<!-- ============================================================ -->
+<h2 class="page">Part A – Theory: understand Playwright first</h2>
+<p class="muted">Read this part like a short story. It explains what Playwright is, how it works inside, and why companies move to it from Selenium. Once this is clear, the code and keywords in Part B are easy to remember, because you will know <i>why</i> each one exists.</p>
+
+<h3>A.1 What is Playwright? (in plain words)</h3>
+<ul>
+<li>An <b>open-source browser automation and testing framework</b> from <b>Microsoft</b>, first released in <b>2020</b>.</li>
+<li>Built by the <b>same engineers who created Puppeteer</b> at Google. They moved to Microsoft and rebuilt the idea to work on <b>all browsers</b>, not only Chrome.</li>
+<li>It has <b>two parts</b>:
+  <ul>
+  <li><b>Playwright library</b> – the API that controls the browser (<code>page.goto</code>, <code>click</code>, <code>fill</code>…).</li>
+  <li><b>Playwright Test</b> (<code>@playwright/test</code>) – a full test runner: test structure, assertions, fixtures, parallel run, retries, reports. You don't need TestNG, JUnit, Mocha or Jest.</li>
+  </ul></li>
+<li><b>One API, three browser engines</b>: Chromium (Chrome, Edge), Firefox (Gecko) and WebKit (the Safari engine).</li>
+<li>Languages: <b>TypeScript/JavaScript</b> (main, full feature set), Python, Java, .NET.</li>
+<li>What you can test with it: UI end-to-end, <b>REST APIs</b>, visual (screenshot comparison), accessibility, mobile web (emulation), components – and now <b>AI agents can drive it</b> through Playwright MCP.</li>
+</ul>
+
+<h3>A.2 Why Playwright was created – the problems it solves</h3>
+<p>Modern web apps (React, Angular, Vue single-page apps) load data in the background, re-render parts of the page and open popups and iframes. Older tools were designed for a simpler web, so testers faced:</p>
+<table>
+<tr><th>Pain with older tools</th><th>How Playwright answers it</th></tr>
+<tr><td>Flaky tests from timing: <i>NoSuchElement</i>, <i>StaleElementReference</i>, <i>ElementNotInteractable</i></td><td><b>Auto-wait</b> before every action, <b>retrying assertions</b>, locators re-resolved every time (never stale)</td></tr>
+<tr><td>Lots of <code>Thread.sleep</code> and explicit waits</td><td>Waits are built in – you rarely write one</td></tr>
+<tr><td>Slow: new browser per test, one HTTP call per command</td><td>One fast persistent connection; new <b>browser context</b> per test in milliseconds</td></tr>
+<tr><td>Switching windows, frames, alerts is painful</td><td>Tabs are just Page objects; <code>frameLocator</code>; dialog events</td></tr>
+<tr><td>Need many extra tools: runner, reports, grid, driver manager, screenshot lib</td><td>All built in: runner, parallel, HTML report, trace, screenshots, video, browser download</td></tr>
+<tr><td>Hard to debug CI failures</td><td><b>Trace Viewer</b> – replay every step with DOM, network and console</td></tr>
+<tr><td>No control over the network</td><td>Mock, block or modify any request with <code>page.route</code></td></tr>
+</table>
+
+<h3>A.3 How Playwright works – the architecture</h3>
+<div class="flow">
+  <div class="node">Your test<br><small>TypeScript code</small></div><div class="arrow">→</div>
+  <div class="node">Playwright library<br><small>client API</small></div><div class="arrow">⇄<br><small>one WebSocket /<br>pipe – stays open</small></div>
+  <div class="node">Playwright server<br><small>Node.js driver</small></div><div class="arrow">⇄<br><small>browser's own<br>protocol</small></div>
+  <div class="node">Browser engine<br><small>Chromium · Firefox · WebKit</small></div>
+</div>
+<ul>
+<li>Your test calls the <b>Playwright library</b> (<code>page.click()</code>).</li>
+<li>The library sends the command to the <b>Playwright server/driver</b> over <b>one persistent connection</b> (a WebSocket or pipe). In TypeScript this runs inside the same Node.js process; Java/Python/.NET bindings start a bundled Node.js driver and talk to it.</li>
+<li>The driver talks to the browser in the browser's <b>own native protocol</b>:
+  <ul>
+  <li>Chromium → <b>Chrome DevTools Protocol (CDP)</b></li>
+  <li>Firefox → Playwright's protocol (<b>Juggler</b>) built into a patched Firefox</li>
+  <li>WebKit → the WebKit inspector protocol in a patched WebKit build</li>
+  </ul></li>
+<li><b>Patched browsers:</b> <code>npx playwright install</code> downloads browser builds that match your Playwright version exactly. Every Playwright release is tested against those builds → consistent results. You can also run branded Chrome/Edge with <code>channel: 'chrome'</code>.</li>
+<li><b>Two-way and event-driven:</b> because the connection stays open, the browser <b>pushes events</b> to Playwright – page loaded, network request/response, console message, dialog opened, new tab opened, download started. Playwright <i>listens</i> instead of <i>polling</i>. This is the real reason it can wait smartly and run fast.</li>
+</ul>
+
+<h4>Compare with Selenium's architecture</h4>
+<div class="flow">
+  <div class="node">Your test<br><small>Java / C#</small></div><div class="arrow">→<br><small>HTTP request<br>per command</small></div>
+  <div class="node">Browser driver<br><small>chromedriver / geckodriver</small></div><div class="arrow">→</div>
+  <div class="node">Browser</div>
+</div>
+<ul>
+<li>Selenium uses the <b>W3C WebDriver protocol</b>: every command (find, click, getText) is a <b>separate HTTP request/response</b> to a driver executable.</li>
+<li>It is <b>request–response only</b>: the browser cannot tell Selenium "the element appeared" – Selenium has to ask again and again (implicit/explicit waits poll).</li>
+<li>Selenium 4 added CDP access and WebDriver BiDi (bi-directional) is coming to close this gap – good point to mention, it shows you follow the industry.</li>
+</ul>
+<div class="box"><b>Easy analogy:</b> Selenium is like sending a letter for every instruction and waiting for the reply. Playwright is like being on a phone call with the browser – you talk continuously and the browser can tell you the moment something happens.</div>
+
+<h3>A.4 What happens inside one click</h3>
+<p>Take <code>await page.getByRole('button', { name: 'Login' }).click();</code></p>
+<ol>
+<li><b>Find</b> – the locator is resolved against the current DOM (fresh every time, so never stale).</li>
+<li><b>Strict check</b> – exactly one element must match; if two match, it fails clearly instead of clicking the wrong one.</li>
+<li><b>Actionability checks</b> – is it <i>visible</i>, <i>stable</i> (not animating), <i>enabled</i>, and <i>not covered</i> by another element (overlay, spinner)? If not, wait and check again until the timeout.</li>
+<li><b>Scroll</b> the element into view.</li>
+<li><b>Click like a real user</b> – real mouse events (move, down, up) at the element's centre, through the browser protocol – not a JavaScript <code>element.click()</code>.</li>
+<li>Then <code>await expect(page).toHaveURL(/dashboard/)</code> keeps <b>re-checking</b> until the URL matches or 5 seconds pass.</li>
+</ol>
+<p><b>Same click in Selenium:</b> <code>findElement</code> once → if not yet in DOM: <i>NoSuchElementException</i> (unless you added a wait) → if hidden or covered: <i>ElementNotInteractable / ElementClickIntercepted</i> → if the page re-rendered after you found it: <i>StaleElementReferenceException</i>. Playwright's steps 1–3 remove all three of these.</p>
+
+<h3>A.5 How a test run works (the runner)</h3>
+<ol>
+<li><code>npx playwright test</code> reads <code>playwright.config.ts</code> (browsers, base URL, retries, reporters).</li>
+<li>Finds all test files and splits them across <b>workers</b> (separate processes running in parallel).</li>
+<li>Each worker <b>launches the browser once</b> and reuses it.</li>
+<li>For every test it creates a <b>new browser context + page</b> (clean cookies and storage) and the <b>fixtures</b> the test asks for.</li>
+<li>The test runs; on failure it keeps the <b>screenshot, video and trace</b> (as configured), and retries if retries are set.</li>
+<li>After a failure, that worker process is thrown away and a fresh one starts – one broken test can't pollute the next.</li>
+<li><b>Reporters</b> write the results: HTML report, JUnit XML for Jenkins/Azure DevOps, etc.</li>
+</ol>
+
+<h3>A.6 Key words you'll meet (mini glossary)</h3>
+<table>
+<tr><th>Term</th><th>Meaning in one line</th></tr>
+<tr><td>Browser</td><td>One launched Chromium/Firefox/WebKit process.</td></tr>
+<tr><td>Browser context</td><td>An isolated, incognito-like session inside the browser – own cookies and storage. New one per test.</td></tr>
+<tr><td>Page</td><td>One tab in a context.</td></tr>
+<tr><td>Locator</td><td>A <i>recipe</i> to find an element, evaluated each time it's used – auto-waits, never stale.</td></tr>
+<tr><td>Auto-wait / actionability</td><td>Built-in checks before every action (visible, stable, enabled, not covered).</td></tr>
+<tr><td>Web-first assertion</td><td><code>await expect(locator)…</code> – retries until the condition is true or times out.</td></tr>
+<tr><td>Fixture</td><td>Ready-made object given to a test, with setup and cleanup (<code>page</code>, <code>request</code>, your own <code>loginPage</code>).</td></tr>
+<tr><td>Project</td><td>One run configuration – e.g. Chromium, Firefox, mobile, or "admin user".</td></tr>
+<tr><td>Worker</td><td>A parallel process that runs tests.</td></tr>
+<tr><td>storageState</td><td>Saved cookies + local storage – reused to skip login.</td></tr>
+<tr><td>Trace</td><td>A recording of a test run you can replay step by step in Trace Viewer.</td></tr>
+<tr><td>Codegen</td><td>Recorder that writes Playwright code while you click in the browser.</td></tr>
+<tr><td>Route</td><td>Network interception – mock, block or change requests.</td></tr>
+</table>
+
+<h3 style="break-before: page">A.7 Advantages of Playwright</h3>
+<ul>
+<li><b>Reliable (less flaky)</b>
+  <ul><li>Auto-wait and actionability checks before every action.</li>
+  <li>Assertions retry automatically.</li>
+  <li>Locators are never stale; strict mode stops wrong-element clicks.</li></ul></li>
+<li><b>Fast</b>
+  <ul><li>Persistent connection instead of HTTP per command.</li>
+  <li>Browser launched once per worker; a new context per test costs milliseconds.</li>
+  <li>Parallel execution and sharding are free and built in – no Selenium Grid needed.</li>
+  <li>Log in once and reuse the session (storageState).</li></ul></li>
+<li><b>Wide coverage with one API</b>
+  <ul><li>Chromium, Firefox, WebKit + mobile emulation (iPhone, Pixel, tablets).</li>
+  <li>Windows, Linux, macOS; headed or headless.</li>
+  <li>Multiple tabs, multiple users, iframes, shadow DOM, file upload/download, geolocation, permissions, time control.</li></ul></li>
+<li><b>More than UI testing</b>
+  <ul><li>API testing with the same tool – set up data by API, verify in UI.</li>
+  <li>Network mocking for edge cases (500 errors, empty lists, slow network).</li>
+  <li>Visual comparison and accessibility (axe) checks.</li></ul></li>
+<li><b>Everything in the box</b>
+  <ul><li>Runner, assertions, fixtures, retries, tags, HTML report, screenshots, video, trace.</li>
+  <li>Browsers installed by one command – no driver version mismatch problems (the classic chromedriver issue).</li></ul></li>
+<li><b>Excellent debugging</b>
+  <ul><li>Trace Viewer (time-travel through every step), UI mode, Inspector, VS Code extension, Codegen.</li></ul></li>
+<li><b>Ready for AI</b>
+  <ul><li>Playwright MCP lets AI agents (Copilot, Claude) explore the app, generate and heal tests.</li>
+  <li>Built-in Planner / Generator / Healer test agents.</li></ul></li>
+<li><b>Modern and active</b>
+  <ul><li>Monthly releases, strong TypeScript support, backed by Microsoft, fast-growing community.</li></ul></li>
+</ul>
+
+<h3>A.8 Limitations (be honest in interviews – it shows maturity)</h3>
+<ul>
+<li><b>No native mobile apps</b> – mobile <i>web</i> emulation only. For Android/iOS apps you still need Appium (or Espresso/XCUITest).</li>
+<li><b>WebKit is not real Safari</b> – very close, but for a final Safari sign-off on macOS/iOS you may still use real devices or a cloud lab.</li>
+<li><b>No Internet Explorer</b> and no legacy browsers.</li>
+<li><b>Full runner features are TypeScript/JavaScript only</b> – Java/Python/.NET use the library with JUnit/TestNG/pytest/NUnit, so fixtures/projects/sharding work differently.</li>
+<li><b>Younger ecosystem</b> than Selenium – fewer old blogs and plugins, though it is catching up quickly.</li>
+<li><b>Desktop apps</b> (WPF/WinForms) are out of scope – use FlaUI, WinAppDriver, Ranorex or Tosca (your experience!). Electron apps are supported experimentally.</li>
+</ul>
+
+<h3>A.9 Selenium vs Playwright – side by side</h3>
+<table>
+<tr><th>Point</th><th>Selenium WebDriver</th><th>Playwright</th></tr>
+<tr><td>Owner / year</td><td>Open source community, since 2004</td><td>Microsoft, since 2020</td></tr>
+<tr><td>Protocol</td><td>W3C WebDriver over HTTP, one request per command, via driver binary</td><td>One persistent WebSocket/pipe; CDP for Chromium, native protocols for Firefox/WebKit</td></tr>
+<tr><td>Communication</td><td>Request–response only (polling)</td><td>Two-way, event-driven</td></tr>
+<tr><td>Waiting</td><td>You write implicit / explicit (WebDriverWait) waits</td><td>Auto-wait + retrying assertions</td></tr>
+<tr><td>Element reference</td><td>WebElement – can go stale</td><td>Locator – resolved every time, never stale</td></tr>
+<tr><td>Test isolation</td><td>New driver = new browser (seconds)</td><td>New browser context per test (milliseconds)</td></tr>
+<tr><td>Test runner</td><td>External: TestNG, JUnit, NUnit, pytest</td><td>Built in: @playwright/test</td></tr>
+<tr><td>Parallel run</td><td>TestNG/JUnit parallel + Selenium Grid for scale</td><td>Built-in workers and sharding</td></tr>
+<tr><td>Browsers</td><td>Chrome, Firefox, Edge, real Safari, IE (legacy)</td><td>Chromium, Firefox, WebKit, branded Chrome/Edge</td></tr>
+<tr><td>Driver setup</td><td>Driver must match browser version (Selenium Manager now helps)</td><td><code>npx playwright install</code> – matched builds</td></tr>
+<tr><td>Languages</td><td>Java, C#, Python, JavaScript, Ruby</td><td>TS/JS, Python, Java, .NET</td></tr>
+<tr><td>Tabs / iframes / alerts</td><td><code>driver.switchTo()</code> for each</td><td>Page objects per tab, <code>frameLocator</code>, dialog events – no switching</td></tr>
+<tr><td>Shadow DOM</td><td><code>getShadowRoot()</code> – extra steps</td><td>Pierced automatically</td></tr>
+<tr><td>Network mocking</td><td>Not native (Selenium 4 CDP, Chromium only, or a proxy)</td><td>Native <code>page.route()</code>, all browsers</td></tr>
+<tr><td>API testing</td><td>Needs REST Assured / RestSharp</td><td>Built-in <code>request</code></td></tr>
+<tr><td>Screenshots / video / trace</td><td>Screenshots; video and reports need add-ons (Extent, Allure)</td><td>Screenshot, video, trace, HTML report built in</td></tr>
+<tr><td>Debugging</td><td>IDE breakpoints, logs</td><td>Trace Viewer, UI mode, Inspector, Codegen</td></tr>
+<tr><td>Mobile</td><td>Real devices through Appium</td><td>Emulation only</td></tr>
+<tr><td>Speed</td><td>Slower</td><td>Faster</td></tr>
+<tr><td>Community</td><td>Huge, very mature</td><td>Fast-growing</td></tr>
+</table>
+
+<h4>When would you still choose Selenium?</h4>
+<ul>
+<li>A large, stable Selenium suite already exists and works – a rewrite has to be justified by ROI.</li>
+<li>Team skill is Java-only and the company standard is Selenium + TestNG + Grid.</li>
+<li>Real Safari, legacy browsers, or Appium-based mobile app testing share the same framework.</li>
+</ul>
+<div class="box say"><b>Model answer – "Selenium or Playwright, which is better?"</b><br>"Both are good; it depends on the context. For a new web project I prefer Playwright – auto-waiting and retrying assertions remove most flakiness, a browser context per test gives isolation in milliseconds, and parallel run, reports, traces, API testing and network mocking are built in, so the framework is smaller and faster. Selenium still makes sense when there is a mature suite, a Java-only team standard, real Safari or Appium needs. I've built frameworks in both – Selenium with C# and Java, and Playwright with TypeScript – so I choose based on the project, not the hype."</div>
+
+<h3>A.10 Interesting facts – nice talking points</h3>
+<ul>
+<li>The Playwright team was the original <b>Puppeteer</b> team – that's why the APIs look similar.</li>
+<li>Playwright ships <b>patched Firefox and WebKit</b> builds so it can control them as deeply as Chrome.</li>
+<li>With <code>getByRole</code>, the locators you write are the same ones a screen reader uses – good tests and better accessibility at the same time.</li>
+<li>Playwright MCP gives AI agents the same accessibility tree – so AI-generated tests also tend to use stable, role-based locators.</li>
+</ul>
+
+<div class="box"><b>Now you have the theory.</b> Part B below is the hands-on and interview part: what to say first, concepts with code, the framework, scenarios, CI/CD, MCP and Q&amp;A.</div>
+
+<h2 class="page" style="font-size:18pt">Part B – Hands-on &amp; interview</h2>
 <!-- ============================================================ -->
 <h2>1. Playwright in 2 minutes – what to say first</h2>
 <p>When an interviewer says <i>"Tell me about Playwright"</i> or <i>"Why Playwright?"</i>, answer in this order: <b>what it is → why it is better → how you used it.</b></p>
@@ -42,7 +240,7 @@
 </table>
 
 <!-- ============================================================ -->
-<h2 class="page">2. Architecture &amp; core concepts</h2>
+<h2 class="page">2. Core concepts in practice</h2>
 <h3>2.1 Object hierarchy</h3>
 <pre>Browser                 <span class="c">// one Chromium / Firefox / WebKit process</span>
  └── BrowserContext     <span class="c">// isolated session: cookies, localStorage, permissions</span>
@@ -56,21 +254,9 @@
 <li>Two users chatting with each other = two contexts in the same test.</li>
 </ul>
 
-<h3>2.2 Playwright vs Selenium – how they talk to the browser</h3>
-<table>
-<tr><th></th><th>Selenium WebDriver</th><th>Playwright</th></tr>
-<tr><td>Protocol</td><td>W3C WebDriver over HTTP; one request per command via a driver binary (chromedriver)</td><td>One persistent WebSocket; CDP for Chromium, patched protocols for Firefox/WebKit</td></tr>
-<tr><td>Waiting</td><td>You write implicit/explicit waits</td><td>Auto-wait + retrying assertions</td></tr>
-<tr><td>Isolation</td><td>New driver = new browser (slow)</td><td>New context per test (ms)</td></tr>
-<tr><td>Runner</td><td>External (TestNG, JUnit, NUnit)</td><td>Built in (@playwright/test)</td></tr>
-<tr><td>Network mocking</td><td>Not native (needs proxy / CDP via Selenium 4 DevTools)</td><td>Native <code>page.route</code></td></tr>
-<tr><td>Multi-tab, iframes, shadow DOM</td><td>switchTo() needed; shadow DOM is awkward</td><td>Tabs are Page objects; <code>frameLocator</code>; CSS pierces open shadow DOM automatically</td></tr>
-<tr><td>Languages</td><td>Java, C#, Python, JS, Ruby</td><td>TS/JS, Python, Java, .NET</td></tr>
-<tr><td>Browsers</td><td>Real Chrome, Firefox, Safari, Edge, IE (legacy)</td><td>Chromium, Firefox, WebKit (+ branded Chrome/Edge channels). No real Safari on Windows</td></tr>
-<tr><td>Ecosystem</td><td>Very mature, Grid, Appium for mobile</td><td>Younger but fast-growing; no native mobile-app testing</td></tr>
-</table>
+<p class="muted">Selenium vs Playwright architecture and comparison: see A.3 and A.9.</p>
 
-<h3>2.3 Locators – the most asked topic</h3>
+<h3>2.2 Locators – the most asked topic</h3>
 <p>A <b>Locator</b> is a lazy description of how to find an element. It is resolved fresh every time you act on it, so it never goes "stale" like a Selenium <code>WebElement</code>.</p>
 <p><b>Recommended priority</b> (user-facing first, implementation details last):</p>
 <pre>page.getByRole('button', { name: 'Sign in' })   <span class="c">// 1. role + accessible name – best</span>
@@ -94,7 +280,7 @@ page.getByText('Accept').or(page.getByText('OK'));</pre>
 <p><b>Strictness:</b> an action on a locator that matches more than one element throws a <i>strict mode violation</i>. This is a feature – it stops you clicking the wrong element. Fix it by making the locator more specific, not by adding <code>.first()</code> everywhere.</p>
 <p>To set a custom test id attribute: <code>use: { testIdAttribute: 'data-qa' }</code> in config.</p>
 
-<h3>2.4 Auto-waiting &amp; actionability</h3>
+<h3>2.3 Auto-waiting &amp; actionability</h3>
 <table>
 <tr><th>Action</th><th>Checks done before acting</th></tr>
 <tr><td>click, dblclick, check, hover, tap</td><td>Attached · Visible · Stable (not animating) · Receives events (not covered by another element) · Enabled</td></tr>
@@ -103,7 +289,7 @@ page.getByText('Accept').or(page.getByText('OK'));</pre>
 </table>
 <p>If a check fails within the action timeout, the error message tells you exactly which one – e.g. <i>"element is not visible"</i>, <i>"&lt;div class=overlay&gt; intercepts pointer events"</i>.</p>
 
-<h3>2.5 Assertions</h3>
+<h3>2.4 Assertions</h3>
 <pre><span class="c">// Web-first (auto-retrying) – always prefer these</span>
 await expect(page).toHaveURL(/dashboard/);
 await expect(page).toHaveTitle('Dashboard');
@@ -131,7 +317,7 @@ await expect(async () => {
 }).toPass({ timeout: 20_000 });</pre>
 <div class="box warn"><b>Classic mistake:</b> <code>expect(await locator.textContent()).toBe('Saved')</code> reads the text <i>once</i> – flaky. Write <code>await expect(locator).toHaveText('Saved')</code> instead. Interviewers love this one.</div>
 
-<h3>2.6 Timeouts (know the defaults)</h3>
+<h3>2.5 Timeouts (know the defaults)</h3>
 <table>
 <tr><th>Timeout</th><th>Default</th><th>Where to change</th></tr>
 <tr><td>Test timeout</td><td>30 s</td><td><code>timeout</code> in config / <code>test.setTimeout()</code> / <code>test.slow()</code> (×3)</td></tr>

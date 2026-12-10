@@ -30,3 +30,7 @@ tr { break-inside: avoid; }
 .tag { display: inline-block; font-size: 8pt; padding: 0 6px; border-radius: 9px; background: #e2e8f0; margin-right: 4px; }
 .toc li { margin: 1px 0; }
 .muted { color: #6b7280; font-size: 9pt; }
+.flow { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0; break-inside: avoid; }
+.node { border: 2px solid #0f766e; background: #f0fdfa; border-radius: 8px; padding: 8px 10px; text-align: center; font-weight: bold; font-size: 9.5pt; min-width: 105px; }
+.node small, .arrow small { font-weight: normal; color: #4b5563; font-size: 7.5pt; }
+.arrow { text-align: center; font-size: 15pt; color: #0f766e; line-height: 1.1; }
