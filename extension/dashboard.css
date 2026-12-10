@@ -37,7 +37,7 @@ h2{font-size:15px;margin:0 0 8px}
 .btn.ghost{background:transparent;color:var(--acc)}.btn.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
 .app{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .mat{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid var(--line);cursor:pointer}
-.mat .nm{font-weight:600}.mat .btn{padding:4px 10px;font-size:13px}
+.mat .nm{font-weight:600}.mat .btn{padding:4px 10px;font-size:13px;white-space:nowrap}
 .mat:hover .nm{color:var(--acc)}
 .app:hover,.res:hover{border-color:var(--acc)}
 .app .co{font-weight:700}.app .meta{color:var(--mute);font-size:13px}

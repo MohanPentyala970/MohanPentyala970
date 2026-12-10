@@ -47,7 +47,7 @@ docs/job-search-plan.md  The job-search advice checklist this tool supports
 - `dashboard.*` — 5 tabs only: **Home** (today vs goal, 14-day bars, 4 KPIs, coming-up, prep progress),
   **Applications** (status-group chips + search, edit dialog with Resume sent / Job description file slots
   (Attach/Open/Replace; Open falls back to the Resumes-tab file or the pasted JD text) and call/interview log; extra fields under
-  "More details"), **Resumes** (versions + attached file, "sent to N companies"), **Prep** (checklist), **Materials** (uploaded prep files grouped by topic;
+  "More details"), **Resumes** (versions + attached file, "sent to N companies"), **Prep** (checklist), **Materials** (uploaded prep files grouped by topic; each row has Edit · Replace · Delete;
   PDF/text/images open in a new tab, Office files download).
   **Paste from Claude** (Applications tab): reads the clipboard (`clipboardRead`), falls back to a paste box, and
   merges via `mergeData()` (same as backup import). Accepts `{apps:[...]}`, an array, or one job object, even in ``` fences.
@@ -89,7 +89,7 @@ have not been verified** — real markup changes often. When a field comes back 
 page HTML as a new fixture, fix the selector in `extractJob()`, and add an assertion.
 
 ## Status / backlog
-Done: extension v1.3.0 (clipper, dashboard, resumes, prep, materials, per-job files, paste-from-Claude, backup/CSV), web tracker with import.
+Done: extension v1.4.0 (clipper, dashboard, resumes, prep, materials, per-job files, paste-from-Claude, backup/CSV), web tracker with import.
 Next (in priority order):
 1. Verify extractor on live Naukri, LinkedIn (/jobs/view and /jobs/search?currentJobId=), and a few
    career portals (Workday, Greenhouse, Lever, Darwinbox); add fixtures + selector fixes.

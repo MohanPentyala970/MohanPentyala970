@@ -207,9 +207,15 @@ function renderMaterials() {
     const g = el("div", "card grp"), h = el("h2"); h.append(el("span", "", t), el("span", "sub", items.length + (items.length === 1 ? " file" : " files"))); g.append(h);
     items.forEach(m => {
       const r = el("div", "mat"), l = el("div", "grow");
-      l.append(el("div", "nm", matIcon(m) + " " + m.name), el("div", "sub", [fmtSize(m.size || 0), m.opened && "last opened " + new Date(m.opened).toLocaleDateString([], { day: "numeric", month: "short" })].filter(Boolean).join(" · ")));
+      l.append(el("div", "nm", matIcon(m) + " " + m.name), el("div", "sub", [fmtSize(m.size || 0), m.updated && "replaced " + new Date(m.updated).toLocaleDateString([], { day: "numeric", month: "short" }), m.opened && "last opened " + new Date(m.opened).toLocaleDateString([], { day: "numeric", month: "short" })].filter(Boolean).join(" · ")));
       const ed = el("button", "btn ghost", "Edit"); ed.onclick = e => { e.stopPropagation(); openMat(m.id); };
-      r.append(l, ed); r.onclick = () => openMatFile(m); r.title = "Open " + m.fileName; g.append(r);
+      const inp = el("input"); inp.type = "file"; inp.hidden = true;
+      const rp = el("button", "btn ghost", "Replace"); rp.title = "Upload a newer version of this file";
+      rp.onclick = e => { e.stopPropagation(); inp.click(); };
+      inp.onclick = e => e.stopPropagation(); inp.onchange = () => inp.files[0] && replaceMat(m, inp.files[0]);
+      const del = el("button", "btn danger", "Delete"); del.addEventListener("click", e => e.stopPropagation());
+      armDelete(del, () => deleteMat(m.id));
+      r.append(l, ed, rp, del, inp); r.onclick = () => openMatFile(m); r.title = "Open " + m.fileName; g.append(r);
     }); L.append(g);
   });
 }
@@ -256,7 +262,13 @@ $("#matfrm").addEventListener("submit", async e => {
   }
   $("#matdlg").close(); render(); persist();
 });
-armDelete($("#matDel"), () => { chrome.storage.local.remove("mat:" + matEditing); S.materials = S.materials.filter(x => x.id !== matEditing); $("#matdlg").close(); render(); persist(); });
+async function replaceMat(m, file) {
+  await chrome.storage.local.set({ ["mat:" + m.id]: await readUrl(file) });
+  Object.assign(m, { fileName: file.name, fileType: file.type, size: file.size, updated: new Date().toISOString() }); delete m.opened;
+  persist(); renderMaterials();
+}
+function deleteMat(id) { chrome.storage.local.remove("mat:" + id); S.materials = S.materials.filter(x => x.id !== id); render(); persist(); }
+armDelete($("#matDel"), () => { deleteMat(matEditing); $("#matdlg").close(); });
 
 function render() { renderHome(); renderApps(); renderResumes(); renderPrep(); renderMaterials(); }
 

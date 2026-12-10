@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Hunt Tracker",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "One-click save of job posts from Naukri, LinkedIn and career portals into a local job-search dashboard.",
   "permissions": ["storage", "unlimitedStorage", "activeTab", "scripting", "contextMenus", "downloads", "clipboardRead"],
   "background": { "service_worker": "background.js" },
