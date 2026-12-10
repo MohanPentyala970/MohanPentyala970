@@ -27,10 +27,13 @@ docs/job-search-plan.md  The job-search advice checklist this tool supports
              next, nextDate, log: [{ at: ISO, text }] }],
     resumes: [{ id, name, target, notes, fileName, fileType, fileData (data: URL), created, auto? }],
     checks: { [prepItemId]: true },   // Prep tab checklist
+    materials: [{ id, topic, name, fileName, fileType, size, created, opened? }],  // Materials tab (metadata only)
     goal: 20,                         // daily application target
     settings: { saveJdFile, lastResume, lastType }
   }
   ```
+  Material file bytes live under their own keys `mat:<id>` (data: URL), not in `state`, so routine saves stay small;
+  they are not part of the JSON backup.
   Keep these keys and ids stable — existing user data must keep loading. Change shape only with a migration in `loadState()`.
 - `store.js` — shared constants (`STATUSES`, `SOURCES`, `TYPES`) and helpers (`loadState`, `saveState`,
   `todayISO`, `newId`, `normUrl`, `downloadJd`). Loaded by both popup and dashboard via `<script>`.
@@ -40,9 +43,10 @@ docs/job-search-plan.md  The job-search advice checklist this tool supports
   Duplicate detection by `normUrl(link)` (LinkedIn normalised to `/jobs/view/<id>/`); a duplicate updates the existing entry.
 - `background.js` — context menus: "Save job (selected text as JD)", "Save this job" (open popup as a
   window with `?tabId=`), "Open job dashboard" on the action icon. Shortcut: Alt+Shift+S (`_execute_action`).
-- `dashboard.*` — 4 tabs only: **Home** (today vs goal, 14-day bars, 4 KPIs, coming-up, prep progress),
+- `dashboard.*` — 5 tabs only: **Home** (today vs goal, 14-day bars, 4 KPIs, coming-up, prep progress),
   **Applications** (status-group chips + search, edit dialog with call/interview log; extra fields under
-  "More details"), **Resumes** (versions + attached file, "sent to N companies"), **Prep** (checklist).
+  "More details"), **Resumes** (versions + attached file, "sent to N companies"), **Prep** (checklist), **Materials** (uploaded prep files grouped by topic;
+  PDF/text/images open in a new tab, Office files download).
   Backup/phone-sync/CSV export live behind the "⋯" menu. Listens to `chrome.storage.onChanged` for live updates.
 - "Saved (not applied)" status is excluded from applied counts everywhere.
 - JD text files are written to `Downloads/JobHunt/<Company>/<Role>_<date>.txt` via `chrome.downloads`.
@@ -74,7 +78,7 @@ have not been verified** — real markup changes often. When a field comes back 
 page HTML as a new fixture, fix the selector in `extractJob()`, and add an assertion.
 
 ## Status / backlog
-Done: extension v1.0.0 (clipper, dashboard, resumes, prep, backup/CSV), web tracker with import.
+Done: extension v1.1.0 (clipper, dashboard, resumes, prep, materials, backup/CSV), web tracker with import.
 Next (in priority order):
 1. Verify extractor on live Naukri, LinkedIn (/jobs/view and /jobs/search?currentJobId=), and a few
    career portals (Workday, Greenhouse, Lever, Darwinbox); add fixtures + selector fixes.

@@ -52,8 +52,9 @@ const isApplied = a => a.status !== "Saved (not applied)";
 const $ = s => document.querySelector(s);
 const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
 let S, chip = "all";
+const TABS = ["home", "apps", "resumes", "prep", "materials"];
 const persist = () => saveState(S);
-function normalise() { S.apps = S.apps || []; S.checks = S.checks || {}; S.goal = S.goal || 20; S.settings = S.settings || {}; S.resumes = S.resumes || []; }
+function normalise() { S.apps = S.apps || []; S.checks = S.checks || {}; S.goal = S.goal || 20; S.settings = S.settings || {}; S.resumes = S.resumes || []; S.materials = S.materials || []; }
 
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area === "local" && ch.state && !document.querySelector("dialog[open]")) { S = ch.state.newValue; normalise(); render(); }
@@ -62,7 +63,7 @@ chrome.storage.onChanged.addListener((ch, area) => {
 // Tabs
 function go(tab) {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
-  ["home", "apps", "resumes", "prep"].forEach(id => $("#" + id).hidden = id !== tab);
+  TABS.forEach(id => $("#" + id).hidden = id !== tab);
   history.replaceState(null, "", "#" + tab);
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
@@ -184,7 +185,76 @@ function renderPrep() {
     }); P.append(g);
   });
 }
-function render() { renderHome(); renderApps(); renderResumes(); renderPrep(); }
+// MATERIALS: metadata in S.materials, file bytes under their own key ("mat:<id>") so the main state stays small.
+const MAT_TOPICS = ["Playwright", "Java", "Promptfoo / DeepEval", "API / REST Assured", "Selenium", "Interview & HR", "Projects", "Other"];
+let mTopic = "All", matEditing = null, matFiles = [];
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+const VIEWABLE = /^(application\/pdf|image\/|text\/)|\.(pdf|txt|md|png|jpe?g|gif|webp|svg|html?)$/i;
+function matIcon(m) { const n = (m.fileName || "").toLowerCase();
+  return /\.pdf$/.test(n) ? "📕" : /\.(docx?|rtf)$/.test(n) ? "📘" : /\.(pptx?)$/.test(n) ? "📙" : /\.(png|jpe?g|gif|webp|svg)$/.test(n) ? "🖼️" : "📄"; }
+function renderMaterials() {
+  const topics = [...new Set(S.materials.map(m => m.topic))].sort((a, b) => (MAT_TOPICS.indexOf(a) + 1 || 99) - (MAT_TOPICS.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  if (mTopic !== "All" && !topics.includes(mTopic)) mTopic = "All";
+  const C = $("#mChips"); C.replaceChildren();
+  if (topics.length > 1) ["All"].concat(topics).forEach(t => { const b = el("button", "chip" + (mTopic === t ? " on" : ""), t);
+    b.append(el("i", "", t === "All" ? S.materials.length : S.materials.filter(m => m.topic === t).length)); b.onclick = () => { mTopic = t; renderMaterials(); }; C.append(b); });
+  const q = $("#mq").value.toLowerCase();
+  const M = S.materials.filter(m => (mTopic === "All" || m.topic === mTopic) && (!q || (m.name + " " + m.fileName + " " + m.topic).toLowerCase().includes(q)));
+  const L = $("#matList"); L.replaceChildren();
+  if (!M.length) { L.append(el("div", "empty", S.materials.length ? "Nothing here." : "No materials yet. Click “+ Add files” to upload your Playwright, Java, Promptfoo notes and more.")); return; }
+  (mTopic === "All" ? topics : [mTopic]).forEach(t => {
+    const items = M.filter(m => m.topic === t).sort((a, b) => a.name.localeCompare(b.name)); if (!items.length) return;
+    const g = el("div", "card grp"), h = el("h2"); h.append(el("span", "", t), el("span", "sub", items.length + (items.length === 1 ? " file" : " files"))); g.append(h);
+    items.forEach(m => {
+      const r = el("div", "mat"), l = el("div", "grow");
+      l.append(el("div", "nm", matIcon(m) + " " + m.name), el("div", "sub", [fmtSize(m.size || 0), m.opened && "last opened " + new Date(m.opened).toLocaleDateString([], { day: "numeric", month: "short" })].filter(Boolean).join(" · ")));
+      const ed = el("button", "btn ghost", "Edit"); ed.onclick = e => { e.stopPropagation(); openMat(m.id); };
+      r.append(l, ed); r.onclick = () => openMatFile(m); r.title = "Open " + m.fileName; g.append(r);
+    }); L.append(g);
+  });
+}
+$("#mq").addEventListener("input", renderMaterials);
+async function openMatFile(m) {
+  const key = "mat:" + m.id, data = (await chrome.storage.local.get(key))[key];
+  if (!data) { alert("This file isn't stored on this computer any more. Upload it again."); return; }
+  let b = await (await fetch(data)).blob();
+  if (/\.(txt|md)$/i.test(m.fileName)) b = new Blob([b], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(b);
+  if (VIEWABLE.test(m.fileType || "") || VIEWABLE.test(m.fileName)) window.open(url, "_blank");
+  else { const a = document.createElement("a"); a.href = url; a.download = m.fileName; a.click(); }
+  setTimeout(() => URL.revokeObjectURL(url), 600000);
+  m.opened = new Date().toISOString(); persist(); renderMaterials();
+}
+function openMat(id) {
+  matEditing = id || null; matFiles = []; $("#matFile").value = ""; $("#matFileInfo").textContent = "";
+  const m = S.materials.find(x => x.id === id) || {}, f = $("#matfrm");
+  const tl = $("#topicList"); tl.replaceChildren(...[...new Set(MAT_TOPICS.concat(S.materials.map(x => x.topic)))].map(t => { const o = el("option"); o.value = t; return o; }));
+  f.topic.value = m.topic || (mTopic !== "All" ? mTopic : ""); f.name.value = m.name || "";
+  $("#matNameRow").hidden = !id; $("#matFileRow").hidden = !!id; $("#matFile").required = !id;
+  $("#matTitle").textContent = id ? "Edit material" : "Add prep material"; $("#matDel").hidden = !id;
+  $("#matdlg").showModal();
+}
+$("#addMat").onclick = () => openMat();
+$("#matCancel").onclick = () => $("#matdlg").close();
+$("#matFile").onchange = e => { matFiles = [...e.target.files];
+  $("#matFileInfo").textContent = matFiles.length ? matFiles.length + " selected (" + fmtSize(matFiles.reduce((s, f) => s + f.size, 0)) + ")" : ""; };
+const readUrl = f => new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = no; rd.readAsDataURL(f); });
+$("#matfrm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = $("#matfrm"), topic = f.topic.value.trim(); if (!topic) return;
+  if (matEditing) { const m = S.materials.find(x => x.id === matEditing); Object.assign(m, { topic, name: f.name.value.trim() || m.name }); }
+  else {
+    if (!matFiles.length) return; $("#matSave").disabled = true; $("#matFileInfo").textContent = "Saving…";
+    for (const file of matFiles) {
+      const id = newId(); await chrome.storage.local.set({ ["mat:" + id]: await readUrl(file) });
+      S.materials.push({ id, topic, name: file.name.replace(/\.[^.]+$/, ""), fileName: file.name, fileType: file.type, size: file.size, created: new Date().toISOString() });
+    }
+    $("#matSave").disabled = false; mTopic = topic;
+  }
+  $("#matdlg").close(); render(); persist();
+});
+armDelete($("#matDel"), () => { chrome.storage.local.remove("mat:" + matEditing); S.materials = S.materials.filter(x => x.id !== matEditing); $("#matdlg").close(); render(); persist(); });
+
+function render() { renderHome(); renderApps(); renderResumes(); renderPrep(); renderMaterials(); }
 
 // APPLICATION DIALOG
 const F = $("#frm");
@@ -265,5 +335,5 @@ $("#importFile").onchange = async e => {
 
 (async () => {
   S = await loadState(); normalise(); render();
-  const h = location.hash.slice(1); if (["home", "apps", "resumes", "prep"].includes(h)) go(h);
+  const h = location.hash.slice(1); if (TABS.includes(h)) go(h);
 })();

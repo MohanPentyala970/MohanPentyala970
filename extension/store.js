@@ -6,7 +6,7 @@ const TYPES = ["Product", "Service", "Startup", "Other"];
 async function loadState() {
   const { state } = await chrome.storage.local.get("state");
   const s = state || {};
-  s.apps = s.apps || []; s.resumes = s.resumes || []; s.checks = s.checks || {}; s.goal = s.goal || 20;
+  s.apps = s.apps || []; s.resumes = s.resumes || []; s.checks = s.checks || {}; s.materials = s.materials || []; s.goal = s.goal || 20;
   s.settings = s.settings || { saveJdFile: true };
   return s;
 }
