@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Save job</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header><b>Save job</b><a href="#" id="openDash">Open dashboard ↗</a></header>
+<div id="warn" class="warn" hidden></div>
+<div id="info" class="info" hidden></div>
+<form id="f">
+  <label class="full">Company *<input name="company" required></label>
+  <label class="full">Role<input name="role"></label>
+  <label>Location<input name="location"></label>
+  <label>Experience<input name="experience"></label>
+  <label>Salary<input name="salary"></label>
+  <label>Source<select name="source"></select></label>
+  <label>Status<select name="status"></select></label>
+  <label>Company type<select name="type"></select></label>
+  <label class="full">Resume version sent<input name="resume" list="resumes" placeholder="e.g. Master_v1 or Qualcomm_QE"><datalist id="resumes"></datalist></label>
+  <label class="full">Link<input name="link"></label>
+  <label class="full">Job description <span id="jdLen" class="mute"></span><textarea name="jd" rows="7"></textarea></label>
+  <label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
+  <label class="full chk"><input type="checkbox" name="saveFile"> Also save JD as a text file in Downloads/JobHunt/&lt;Company&gt;/</label>
+  <div class="full actions"><span id="msg" class="mute"></span><button type="submit" id="saveBtn">Save</button></div>
+</form>
+<script src="store.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,269 @@
+const PREP = [
+ ["Resume (ATS-friendly)", [
+  ["r1", "Plain single-column layout: no colours, photos, tables, icons or graphics"],
+  ["r2", "Standard headings: Summary, Skills, Experience, Projects, Education"],
+  ["r3", "Keywords from JD in summary, skills and recent roles"],
+  ["r4", "One master resume ready (add it in the Resumes tab)"],
+  ["r5", "Tailored copy per company, saved as Company_Role"]]],
+ ["Daily routine", [
+  ["t1", "Apply to 20 jobs per day (Naukri, LinkedIn, career portals)"],
+  ["t2", "Save every application with the extension"],
+  ["t3", "Update status and notes after every call"]]],
+ ["Self-intro", [
+  ["i1", "Under 60 seconds, confident and crisp"],
+  ["i2", "Weave in keywords from the JD you're interviewing for"],
+  ["i3", "Practise aloud / record yourself several times"]]],
+ ["Career story", [
+  ["c1", "Frame the move as rebuilding your career, not 'moved to bench'"],
+  ["c2", "Say what you're learning now that's relevant to the JD"],
+  ["c3", "Request early release; be ready to state availability"]]],
+ ["Naukri & LinkedIn", [
+  ["n1", "Consider Naukri paid services (resume, profile monitoring, apply-on-behalf)"],
+  ["n2", "Strong LinkedIn About section"],
+  ["n3", "Clear description for each company/role on LinkedIn"],
+  ["n4", "Grow connections daily; follow people who post jobs"],
+  ["n5", "Ask for referrals"]]],
+ ["Networking & targeting", [
+  ["w1", "Talk to friends who recently switched jobs"],
+  ["w2", "Talk to people in good product companies"],
+  ["w3", "Focus on product-based companies (Hyderabad)"]]],
+ ["Technical prep (7–10 days)", [
+  ["p1", "Playwright + TypeScript"], ["p2", "Playwright MCP"], ["p3", "Promptfoo"], ["p4", "DeepEval"],
+  ["p5", "API testing + REST Assured"], ["p6", "Selenium + Java"], ["p7", "Java coding basics / common programs"],
+  ["p8", "Explain each project clearly (problem, your role, impact)"],
+  ["p9", "2 'failure → what I learned' stories"], ["p10", "Other scenario / behavioural questions"]]],
+ ["Quick-revision notebooks", [
+  ["b1", "Playwright"], ["b2", "Java"], ["b3", "Promptfoo / DeepEval"], ["b4", "API / REST Assured"], ["b5", "Selenium"]]]
+];
+
+// Simple status groups for the filter chips
+const GROUPS = [
+  ["all", "All", () => true],
+  ["waiting", "Waiting", a => ["Applied", "Shortlisted / viewed", "No response"].includes(a.status)],
+  ["talks", "In talks", a => ["Recruiter call", "Interview scheduled", "Interview done"].includes(a.status)],
+  ["offer", "Offers", a => a.status === "Offer"],
+  ["closed", "Rejected", a => a.status === "Rejected"],
+  ["saved", "Not applied yet", a => a.status === "Saved (not applied)"]
+];
+const RESPONDED = new Set(["Shortlisted / viewed", "Recruiter call", "Interview scheduled", "Interview done", "Offer", "Rejected"]);
+const INTERVIEW = new Set(["Interview scheduled", "Interview done", "Offer"]);
+const isApplied = a => a.status !== "Saved (not applied)";
+
+const $ = s => document.querySelector(s);
+const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+let S, chip = "all";
+const persist = () => saveState(S);
+function normalise() { S.apps = S.apps || []; S.checks = S.checks || {}; S.goal = S.goal || 20; S.settings = S.settings || {}; S.resumes = S.resumes || []; }
+
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area === "local" && ch.state && !document.querySelector("dialog[open]")) { S = ch.state.newValue; normalise(); render(); }
+});
+
+// Tabs
+function go(tab) {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
+  ["home", "apps", "resumes", "prep"].forEach(id => $("#" + id).hidden = id !== tab);
+  history.replaceState(null, "", "#" + tab);
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
+document.querySelectorAll("[data-go]").forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.go); });
+
+// HOME
+function renderHome() {
+  const A = S.apps.filter(isApplied), t = todayISO();
+  const td = A.filter(a => a.date === t).length;
+  $("#todayN").textContent = td; $("#goalN").textContent = S.goal;
+  $("#todayBar").style.width = Math.min(100, 100 * td / S.goal) + "%";
+  $("#todayBar").style.background = td >= S.goal ? "var(--good)" : "";
+
+  const d = $("#daily"); d.replaceChildren();
+  const days = []; for (let i = 13; i >= 0; i--) { const x = new Date(); x.setDate(x.getDate() - i); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); days.push(x.toISOString().slice(0, 10)); }
+  const max = Math.max(S.goal, ...days.map(day => A.filter(a => a.date === day).length));
+  days.forEach(day => { const c = A.filter(a => a.date === day).length; const col = el("div", "d"); col.title = `${day}: ${c} applied`;
+    const bar = el("i"); bar.style.height = (100 * c / max) + "%"; if (c) bar.style.background = c >= S.goal ? "var(--good)" : "var(--acc)";
+    col.append(bar, el("span", "", day.slice(8))); d.append(col); });
+
+  const n = A.length, resp = A.filter(a => RESPONDED.has(a.status)).length;
+  const k = [["Applied", n, "all"], ["Responses" + (n ? ` (${Math.round(100 * resp / n)}%)` : ""), resp, "talks"],
+    ["Interviews", A.filter(a => INTERVIEW.has(a.status)).length, "talks"], ["Offers", A.filter(a => a.status === "Offer").length, "offer"]];
+  const g = $("#kpis"); g.replaceChildren();
+  k.forEach(([l, v, grp]) => { const c = el("button", "kpi"); c.append(el("span", "n", v), el("span", "l", l)); c.onclick = () => { chip = grp; renderApps(); go("apps"); }; g.append(c); });
+
+  const up = S.apps.filter(a => a.nextDate && a.nextDate >= t).sort((a, b) => a.nextDate.localeCompare(b.nextDate)).slice(0, 8);
+  const u = $("#upcoming"); u.replaceChildren();
+  if (!up.length) u.append(el("div", "empty", "No calls or interviews scheduled. Add a 'next step' date on an application and it shows here."));
+  up.forEach(a => { const r = el("div", "up"); r.onclick = () => openApp(a.id);
+    const when = a.nextDate === t ? "Today" : new Date(a.nextDate + "T00:00").toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+    r.append(el("span", "", `${a.company} — ${a.next || "Next step"}`), el("span", "when" + (a.nextDate === t ? " today" : ""), when)); u.append(r); });
+
+  const all = PREP.flatMap(g => g[1]), dn = all.filter(i => S.checks[i[0]]).length;
+  $("#prepTxt").textContent = `${dn} of ${all.length} done`; $("#prepBar").style.width = (100 * dn / all.length) + "%";
+}
+
+// APPLICATIONS
+function pillClass(s) { return s === "Offer" ? "pill good" : s === "Rejected" ? "pill bad" : (s === "No response" || s === "Saved (not applied)") ? "pill mute" : "pill"; }
+function renderApps() {
+  const C = $("#chips"); C.replaceChildren();
+  GROUPS.forEach(([id, label, fn]) => { const n = S.apps.filter(fn).length; if (id === "saved" && !n) return;
+    const b = el("button", "chip" + (chip === id ? " on" : ""), label); b.append(el("i", "", n)); b.onclick = () => { chip = id; renderApps(); }; C.append(b); });
+  const fn = (GROUPS.find(g => g[0] === chip) || GROUPS[0])[2], q = $("#q").value.toLowerCase();
+  const A = S.apps.filter(a => fn(a) && (!q || [a.company, a.role, a.resume, a.notes, a.jd, a.location].join(" ").toLowerCase().includes(q)))
+    .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.created || "").localeCompare(a.created || ""));
+  const L = $("#list"); L.replaceChildren();
+  if (!A.length) { L.append(el("div", "empty", S.apps.length ? "Nothing here." : "No applications yet. Open a job on Naukri or LinkedIn and click the extension icon (Alt+Shift+S).")); return; }
+  A.forEach(a => {
+    const c = el("div", "app"), l = el("div");
+    l.append(el("div", "co", a.company + (a.role ? " — " + a.role : "")),
+      el("div", "meta", [a.source, a.date && new Date(a.date + "T00:00").toLocaleDateString([], { day: "numeric", month: "short" }), a.resume && "Resume: " + a.resume, a.next && "Next: " + a.next].filter(Boolean).join(" · ")));
+    c.append(l, el("span", pillClass(a.status), a.status)); c.onclick = () => openApp(a.id); L.append(c);
+  });
+}
+$("#q").addEventListener("input", renderApps);
+
+// RESUMES
+function renderResumes() {
+  const R = $("#resList"); R.replaceChildren();
+  const names = new Set(S.resumes.map(r => r.name));
+  // resumes typed in the popup but not yet added here
+  [...new Set(S.apps.map(a => a.resume).filter(x => x && !names.has(x)))].forEach(nm => S.resumes.push({ id: newId(), name: nm, target: "", notes: "", auto: true }));
+  if (!S.resumes.length) { R.append(el("div", "empty", "No resumes yet. Add your master resume first.")); return; }
+  S.resumes.forEach(r => {
+    const used = S.apps.filter(a => a.resume === r.name).length;
+    const c = el("div", "res"); c.onclick = () => openResume(r.id);
+    c.append(el("div", "nm", r.name));
+    if (r.target) c.append(el("div", "sub", r.target));
+    c.append(el("div", "sub", (r.fileName ? "📄 " + r.fileName : "No file attached") + " · sent to " + used + (used === 1 ? " company" : " companies")));
+    const acts = el("div", "acts");
+    if (r.fileData) { const o = el("button", "btn ghost", "Open"); o.onclick = e => { e.stopPropagation(); openFile(r); }; acts.append(o); }
+    if (used) { const s = el("button", "btn ghost", "See applications"); s.onclick = e => { e.stopPropagation(); chip = "all"; $("#q").value = r.name; renderApps(); go("apps"); }; acts.append(s); }
+    if (acts.children.length) c.append(acts);
+    R.append(c);
+  });
+}
+function openFile(r) {
+  fetch(r.fileData).then(x => x.blob()).then(b => {
+    const url = URL.createObjectURL(b);
+    if ((r.fileType || "").includes("pdf")) window.open(url, "_blank");
+    else { const a = document.createElement("a"); a.href = url; a.download = r.fileName || r.name; a.click(); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  });
+}
+let rEditing = null, rFile = null;
+function openResume(id) {
+  rEditing = id || null; rFile = null; $("#rFile").value = "";
+  const r = S.resumes.find(x => x.id === id) || {};
+  $("#rfrm").name.value = r.name || ""; $("#rfrm").target.value = r.target || ""; $("#rfrm").notes.value = r.notes || "";
+  $("#rFileName").textContent = r.fileName ? "Current: " + r.fileName : "";
+  $("#rTitle").textContent = id ? "Edit resume" : "Add resume"; $("#rDel").hidden = !id;
+  $("#rdlg").showModal();
+}
+$("#addResume").onclick = () => openResume();
+$("#rCancel").onclick = () => $("#rdlg").close();
+$("#rFile").onchange = e => { const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => { rFile = { fileName: f.name, fileType: f.type, fileData: rd.result }; $("#rFileName").textContent = "Selected: " + f.name; }; rd.readAsDataURL(f); };
+$("#rfrm").addEventListener("submit", e => {
+  e.preventDefault(); const f = $("#rfrm"); const name = f.name.value.trim(); if (!name) return;
+  let r = S.resumes.find(x => x.id === rEditing);
+  if (r) { if (r.name !== name) S.apps.forEach(a => { if (a.resume === r.name) a.resume = name; }); }
+  else { r = { id: newId(), created: new Date().toISOString() }; S.resumes.push(r); }
+  Object.assign(r, { name, target: f.target.value.trim(), notes: f.notes.value.trim(), auto: false }, rFile || {});
+  $("#rdlg").close(); render(); persist();
+});
+armDelete($("#rDel"), () => { S.resumes = S.resumes.filter(x => x.id !== rEditing); $("#rdlg").close(); render(); persist(); });
+
+// PREP
+function renderPrep() {
+  const P = $("#prepList"); P.replaceChildren();
+  PREP.forEach(([title, items]) => {
+    const g = el("div", "card grp"), h = el("h2"); const cnt = () => items.filter(i => S.checks[i[0]]).length + "/" + items.length;
+    h.append(el("span", "", title), el("span", "sub", cnt())); g.append(h);
+    items.forEach(([id, txt]) => {
+      const lab = el("label", "chk" + (S.checks[id] ? " done" : "")), cb = el("input"); cb.type = "checkbox"; cb.checked = !!S.checks[id];
+      cb.onchange = () => { if (cb.checked) S.checks[id] = true; else delete S.checks[id]; lab.classList.toggle("done", cb.checked); h.lastChild.textContent = cnt(); renderHome(); persist(); };
+      lab.append(cb, el("span", "", txt)); g.append(lab);
+    }); P.append(g);
+  });
+}
+function render() { renderHome(); renderApps(); renderResumes(); renderPrep(); }
+
+// APPLICATION DIALOG
+const F = $("#frm");
+function fill(sel, opts) { sel.replaceChildren(...opts.map(v => { const o = el("option", "", v || "— none —"); o.value = v; return o; })); }
+fill(F.source, SOURCES); fill(F.status, STATUSES); fill(F.type, TYPES);
+let editing = null, draftLog = [];
+const FIELDS = ["company", "role", "status", "resume", "next", "nextDate", "source", "date", "location", "experience", "salary", "type", "contact", "link", "notes", "jd"];
+function renderLog() {
+  const box = $("#logList"); box.replaceChildren();
+  if (!draftLog.length) box.append(el("div", "empty", "No notes yet."));
+  draftLog.slice().reverse().forEach(e => { const d = el("div", "ent"); d.append(el("time", "", new Date(e.at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })), document.createTextNode(e.text)); box.append(d); });
+}
+function openApp(id) {
+  editing = id || null;
+  const a = S.apps.find(x => x.id === id) || { date: todayISO(), status: "Applied", source: "Naukri", type: "Product" };
+  const names = S.resumes.map(r => r.name); if (a.resume && !names.includes(a.resume)) names.push(a.resume);
+  fill(F.resume, [""].concat(names));
+  FIELDS.forEach(f => F[f].value = a[f] || "");
+  draftLog = (a.log || []).slice(); renderLog(); $("#logText").value = "";
+  $("#dlgTitle").textContent = id ? a.company : "Add application";
+  const link = $("#openLink"); if (/^https?:\/\//.test(a.link || "")) { link.href = a.link; link.hidden = false; } else link.hidden = true;
+  $("#delBtn").hidden = !id; F.querySelector("details").open = !id;
+  $("#dlg").showModal();
+}
+$("#addBtn").onclick = () => openApp();
+$("#cancelBtn").onclick = () => $("#dlg").close();
+$("#logAdd").onclick = () => { const t = $("#logText").value.trim(); if (!t) return; draftLog.push({ at: new Date().toISOString(), text: t }); $("#logText").value = ""; renderLog(); };
+$("#logText").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#logAdd").click(); } });
+F.addEventListener("submit", e => {
+  e.preventDefault(); const o = {}; FIELDS.forEach(f => o[f] = F[f].value.trim());
+  const pending = $("#logText").value.trim(); if (pending) draftLog.push({ at: new Date().toISOString(), text: pending });
+  if (editing) {
+    const a = S.apps.find(x => x.id === editing);
+    if (a.status !== o.status) draftLog.push({ at: new Date().toISOString(), text: `Status: ${a.status} → ${o.status}` });
+    Object.assign(a, o, { log: draftLog });
+  } else S.apps.push(Object.assign({ id: newId(), created: new Date().toISOString(), log: draftLog.concat([{ at: new Date().toISOString(), text: "Added manually as " + o.status }]) }, o));
+  $("#dlg").close(); render(); persist();
+});
+function armDelete(btn, fn) {
+  let armed = false;
+  btn.onclick = () => { if (!armed) { armed = true; btn.textContent = "Click again to delete"; setTimeout(() => { armed = false; btn.textContent = "Delete"; }, 3000); return; }
+    armed = false; btn.textContent = "Delete"; fn(); };
+}
+armDelete($("#delBtn"), () => { S.apps = S.apps.filter(x => x.id !== editing); $("#dlg").close(); render(); persist(); });
+
+// MENU: backup / export
+$("#menuBtn").onclick = () => { $("#mMsg").textContent = ""; $("#mdlg").showModal(); };
+$("#mClose").onclick = () => $("#mdlg").close();
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+$("#copyPhone").onclick = async () => {
+  const lite = { apps: S.apps, checks: S.checks, goal: S.goal };
+  try { await navigator.clipboard.writeText(JSON.stringify(lite)); $("#mMsg").textContent = "Copied. Paste it into the Import box at the bottom of the online tracker."; }
+  catch (e) { $("#mMsg").textContent = "Copy failed."; }
+};
+$("#exportJson").onclick = () => { download(`JobHunt_backup_${todayISO()}.json`, JSON.stringify(S), "application/json"); $("#mMsg").textContent = "Backup downloaded."; };
+$("#exportCsv").onclick = () => {
+  const cols = ["date", "company", "role", "status", "resume", "source", "type", "location", "experience", "salary", "contact", "next", "nextDate", "link", "notes", "log", "jd"];
+  const esc = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+  const rows = S.apps.map(a => cols.map(c => c === "log" ? esc((a.log || []).map(l => l.at.slice(0, 10) + ": " + l.text).join("\n")) : esc(a[c])).join(","));
+  download(`JobHunt_${todayISO()}.csv`, "﻿" + [cols.join(",")].concat(rows).join("\r\n"), "text/csv");
+};
+$("#importFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text()); if (!Array.isArray(data.apps)) throw new Error("not a backup file");
+    let added = 0, updated = 0;
+    data.apps.forEach(x => { const m = S.apps.find(a => a.id === x.id || (x.link && normUrl(a.link) === normUrl(x.link)));
+      if (m) { Object.assign(m, x, { id: m.id }); updated++; } else { S.apps.push(Object.assign({ id: x.id || newId() }, x)); added++; } });
+    (data.resumes || []).forEach(r => { const m = S.resumes.find(x => x.id === r.id || x.name === r.name); if (m) Object.assign(m, r, { id: m.id }); else S.resumes.push(r); });
+    Object.assign(S.checks, data.checks || {}); if (data.goal) S.goal = data.goal;
+    persist(); render(); $("#mMsg").textContent = `Restored: ${added} new, ${updated} updated.`;
+  } catch (err) { $("#mMsg").textContent = "Couldn't import: " + err.message; }
+  e.target.value = "";
+};
+
+(async () => {
+  S = await loadState(); normalise(); render();
+  const h = location.hash.slice(1); if (["home", "apps", "resumes", "prep"].includes(h)) go(h);
+})();

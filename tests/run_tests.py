@@ -1,0 +1,106 @@
+"""Smoke tests for the Job Hunt Tracker extension.
+
+Run from the repo root:
+    pip install playwright && python -m playwright install chromium
+    python tests/run_tests.py
+
+Optional: set CHROME_PATH to use an installed Chrome instead of Playwright's Chromium.
+Covers: page extractor on Naukri-like and JSON-LD fixtures, dashboard load with
+sample data, editing an application (status change + call note logged).
+Screenshots go to tests/out/.
+"""
+import asyncio, functools, http.server, os, shutil, sys, threading
+from pathlib import Path
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+EXT = ROOT / "extension"
+FIX = ROOT / "tests" / "fixtures"
+OUT = ROOT / "tests" / "out"
+PROFILE = ROOT / ".test-profile"
+PORT = 8765
+failures = []
+
+def check(name, cond, detail=""):
+    print(("PASS " if cond else "FAIL ") + name + (f"  -> {detail}" if detail and not cond else ""))
+    if not cond: failures.append(name)
+
+def serve():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    h = functools.partial(Quiet, directory=str(FIX))
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), h)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+def extractor_source():
+    src = (EXT / "popup.js").read_text(encoding="utf-8")
+    fn = src[: src.index("function sourceFromHost")]
+    # Let tests pretend to be on naukri.com while served from localhost
+    return fn.replace("const host = location.hostname", "const host = window.__H || location.hostname")
+
+SAMPLE = """(() => {
+  const t = todayISO(), y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  const mk = (c, r, s, src, d, res, nx, nd) => ({ id: newId(), company: c, role: r, status: s, source: src, date: d, resume: res,
+    next: nx || '', nextDate: nd || '', link: 'https://example.com/' + c, log: [] });
+  const apps = [mk('Acme', 'QA Lead', 'Interview scheduled', 'Naukri', y, 'Master_v1', 'L1 round', t),
+                mk('Globex', 'SDET II', 'Applied', 'LinkedIn', t, 'AI_QE_v1'),
+                mk('Initech', 'Senior QE', 'Rejected', 'Naukri', y, 'Master_v1')];
+  return chrome.storage.local.set({ state: { apps, resumes: [{ id: 'r1', name: 'Master_v1' }, { id: 'r2', name: 'AI_QE_v1' }],
+    checks: { r1: true }, goal: 20 } });
+})()"""
+
+async def main():
+    serve(); OUT.mkdir(exist_ok=True); shutil.rmtree(PROFILE, ignore_errors=True)
+    async with async_playwright() as p:
+        kw = dict(headless=True, viewport={"width": 1100, "height": 900},
+                  args=["--headless=new", f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"])
+        if os.environ.get("CHROME_PATH"): kw["executable_path"] = os.environ["CHROME_PATH"]
+        ctx = await p.chromium.launch_persistent_context(str(PROFILE), **kw)
+        try:
+            page = await ctx.new_page(); fn = extractor_source()
+            await page.goto(f"http://127.0.0.1:{PORT}/naukri.html")
+            r = await page.evaluate("window.__H='www.naukri.com';" + fn + "; extractJob()")
+            check("naukri: title", r["title"] == "Senior QA Automation Engineer", r["title"])
+            check("naukri: company", r["company"] == "Acme Product Labs", r["company"])
+            check("naukri: location", r["location"] == "Hyderabad, Bengaluru", r["location"])
+            check("naukri: experience", r["experience"] == "10-15 Yrs", r["experience"])
+            check("naukri: salary", r["salary"] == "35-50 Lacs P.A.", r["salary"])
+            check("naukri: JD", "Promptfoo" in r["jd"], r["jd"][:80])
+
+            await page.goto(f"http://127.0.0.1:{PORT}/ld.html")
+            r = await page.evaluate(fn + "; extractJob()")
+            check("json-ld: company", r["company"] == "Globex", r["company"])
+            check("json-ld: JD keeps line breaks", "\n" in r["jd"] and "REST Assured" in r["jd"], repr(r["jd"]))
+
+            for _ in range(20):
+                if ctx.service_workers: break
+                await asyncio.sleep(0.25)
+            check("extension service worker loaded", bool(ctx.service_workers))
+            eid = ctx.service_workers[0].url.split("/")[2]
+            errs = []; d = await ctx.new_page()
+            d.on("pageerror", lambda e: errs.append(str(e)))
+            d.on("console", lambda m: m.type == "error" and errs.append(m.text))
+            await d.goto(f"chrome-extension://{eid}/dashboard.html")
+            await d.evaluate(SAMPLE); await d.reload(); await asyncio.sleep(0.4)
+            check("home: today count", (await d.inner_text("#todayN")) == "1")
+            await d.screenshot(path=str(OUT / "home.png"), full_page=True)
+
+            await d.click("nav button[data-tab=apps]")
+            check("apps: 3 cards", await d.locator(".app").count() == 3)
+            await d.locator(".app", has_text="Globex").click()
+            await d.fill("#logText", "HR call done"); await d.click("#logAdd")
+            await d.select_option("select[name=status]", "Recruiter call"); await d.click("#saveBtn")
+            a = await d.evaluate("chrome.storage.local.get('state').then(x => x.state.apps.find(a => a.company === 'Globex'))")
+            check("edit: status saved", a["status"] == "Recruiter call", a["status"])
+            check("edit: log has note + status change", [l["text"] for l in a["log"]] == ["HR call done", "Status: Applied → Recruiter call"], a["log"])
+
+            await d.click("nav button[data-tab=resumes]")
+            check("resumes: 2 cards", await d.locator(".res").count() == 2)
+            await d.screenshot(path=str(OUT / "resumes.png"))
+            check("no console errors", not errs, errs)
+        finally:
+            await ctx.close(); shutil.rmtree(PROFILE, ignore_errors=True)
+    print(f"\n{'ALL PASSED' if not failures else str(len(failures)) + ' FAILED'}")
+    sys.exit(1 if failures else 0)
+
+asyncio.run(main())

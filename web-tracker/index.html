@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Hunt Tracker</title>
+<meta name="claude:search" content="A personal job application tracker with a dashboard, an applications log and a preparation checklist. Log each company, source, job description, resume version and status, then see counts of applications, responses and interviews against a daily goal. Clean light/dark layout with tabs, cards and progress bars, similar to a simple CRM or job search spreadsheet.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b1f24;--mute:#5f6b78;--line:#e3e7ec;--acc:#0f766e;--acc2:#ccfbf1;--warn:#b45309;--bad:#b91c1c;--good:#15803d}
+@media (prefers-color-scheme:dark){:root{--bg:#121518;--card:#1b2025;--ink:#e8ecef;--mute:#9aa6b2;--line:#2c333a;--acc:#2dd4bf;--acc2:#123d39;--warn:#f59e0b;--bad:#f87171;--good:#4ade80}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:980px;margin:0 auto;padding:12px 14px 60px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px}
+h1{font-size:20px;margin:0}.sub{color:var(--mute);font-size:13px}
+nav{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
+nav button{flex:1;padding:9px 6px;border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-weight:600}
+nav button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+@media (prefers-color-scheme:dark){nav button.on{color:#06201d}}
+#saveState{font-size:12px;color:var(--mute)}
+</style>
+<div class="wrap">
+<header><div><h1>Job Hunt Tracker</h1><div class="sub">Product-based roles · Hyderabad</div></div><span id="saveState"></span></header>
+<nav><button data-tab="dash" class="on">Dashboard</button><button data-tab="apps">Applications</button><button data-tab="prep">Prep plan</button></nav>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:10px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi .n{font-size:26px;font-weight:700}.kpi .l{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--acc)}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin:6px 0 3px}
+h2{font-size:16px;margin:16px 0 6px}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+</style>
+<section id="dash">
+  <div class="card"><div class="row"><b>Today</b><span id="todayTxt"></span></div><div class="bar"><i id="todayBar" style="width:0"></i></div>
+  <div class="row" style="margin-top:8px"><span class="sub">Daily goal</span><span><input id="goal" type="number" min="1" max="100" style="width:60px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"> applications</span></div></div>
+  <div class="grid" id="kpis"></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+    <div class="card"><h2 style="margin-top:0">Pipeline by status</h2><div id="byStatus"></div></div>
+    <div class="card"><h2 style="margin-top:0">By source</h2><div id="bySource"></div></div>
+  </div>
+  <div class="card"><h2 style="margin-top:0">Upcoming next steps</h2><div id="upcoming"></div></div>
+  <div class="card" style="margin-top:10px"><h2 style="margin-top:0">Prep progress</h2><div id="prepProg"></div></div>
+</section>
+
+<style>
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.tools input,.tools select{flex:1;min-width:130px;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
+.btn{padding:9px 14px;border-radius:9px;border:1px solid var(--acc);background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+@media (prefers-color-scheme:dark){.btn{color:#06201d}}
+.btn.ghost{background:transparent;color:var(--acc)}.btn.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
+.app{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer}
+.app .top{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.app .co{font-weight:700}.app .meta{color:var(--mute);font-size:13px}
+.pill{font-size:12px;padding:3px 8px;border-radius:20px;background:var(--acc2);color:var(--acc);white-space:nowrap;font-weight:600}
+.pill.bad{background:transparent;border:1px solid var(--bad);color:var(--bad)}.pill.good{background:var(--good);color:#fff}
+.pill.mute{background:var(--line);color:var(--mute)}
+</style>
+<section id="apps" hidden>
+  <div class="tools">
+    <input id="q" placeholder="Search company, role, notes…">
+    <select id="fStatus"></select><select id="fSource"></select>
+    <button class="btn" id="addBtn">+ Add</button>
+  </div>
+  <div id="list"></div>
+</section>
+
+<style>
+.grp{margin-bottom:10px}.grp h2{display:flex;justify-content:space-between}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+.chk:first-of-type{border-top:0}.chk input{margin-top:3px;width:18px;height:18px;accent-color:var(--acc);flex:none}
+.chk.done span{color:var(--mute);text-decoration:line-through}
+</style>
+<section id="prep" hidden><div id="prepList"></div></section>
+
+<style>
+dialog{border:none;border-radius:14px;padding:0;width:min(640px,96vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.form{padding:16px;display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.form label{display:grid;gap:4px;font-size:12px;color:var(--mute);font-weight:600}
+.form .full{grid-column:1/-1}
+.form input,.form select,.form textarea{padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.form textarea{min-height:90px;resize:vertical}
+.actions{display:flex;gap:8px;justify-content:flex-end;grid-column:1/-1;flex-wrap:wrap}
+@media (max-width:520px){.form{grid-template-columns:1fr}}
+.note{font-size:12px;color:var(--mute);margin-top:18px}
+</style>
+<dialog id="dlg"><form class="form" id="frm">
+  <b class="full" id="dlgTitle" style="font-size:17px">Add application</b>
+  <label>Company *<input name="company" required></label>
+  <label>Role<input name="role"></label>
+  <label>Source<select name="source"></select></label>
+  <label>Date applied<input name="date" type="date"></label>
+  <label>Status<select name="status"></select></label>
+  <label>Company type<select name="type"><option>Product</option><option>Service</option><option>Startup</option><option>Other</option></select></label>
+  <label>Resume version sent<input name="resume" placeholder="e.g. Master_v2 / Qualcomm_QE"></label>
+  <label>Contact / recruiter<input name="contact"></label>
+  <label class="full">JD link<input name="link" type="url" placeholder="https://"></label>
+  <label class="full">Job description (paste)<textarea name="jd"></textarea></label>
+  <label>Next step<input name="next" placeholder="e.g. L1 technical round"></label>
+  <label>Next step date<input name="nextDate" type="date"></label>
+  <label class="full">Notes<textarea name="notes" style="min-height:60px"></textarea></label>
+  <div class="actions"><button type="button" class="btn danger" id="delBtn">Delete</button><span style="flex:1"></span><button type="button" class="btn ghost" id="cancelBtn">Cancel</button><button class="btn" type="submit">Save</button></div>
+</form></dialog>
+
+<p class="note">Your entries are saved inside this page. Backup: <button class="btn ghost" id="copyBtn" style="padding:4px 10px">Copy data as JSON</button> <span id="copyMsg"></span></p>
+<details class="note"><summary style="cursor:pointer;font-weight:600">Import from Chrome extension</summary>
+<p>In the extension dashboard: Backup / Sync → Copy data for phone tracker. Paste it here. Entries with the same link or id are updated; new ones are added.</p>
+<textarea id="impText" rows="3" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--card)"></textarea>
+<button class="btn" id="impBtn" style="margin-top:6px">Import</button> <span id="impMsg"></span></details>
+</div>
+
+<script id="state" type="application/json">{"apps":[],"checks":{},"goal":20}</script>
+<script id="app">
+const TEMPLATE=(()=>{const c=document.documentElement.cloneNode(true);c.querySelectorAll('script').forEach(x=>{if(x.id!=='state'&&x.id!=='app')x.remove()});return "<!DOCTYPE html>\n"+c.outerHTML})();
+let S; try{S=JSON.parse(document.getElementById('state').textContent)}catch(e){S={apps:[],checks:{},goal:20}}
+S.apps=S.apps||[];S.checks=S.checks||{};S.goal=S.goal||20;
+try{const ls=localStorage.getItem('jht_state');if(ls&&!S.apps.length&&!Object.keys(S.checks).length){S=JSON.parse(ls)}}catch(e){}
+
+const STATUSES=["Saved (not applied)","Applied","Shortlisted / viewed","Recruiter call","Interview scheduled","Interview done","Offer","Rejected","No response"];
+const SOURCES=["Naukri","LinkedIn","Career portal","Referral","Instahyre","foundit","Consultant / recruiter","Other"];
+const RESPONDED=new Set(["Shortlisted / viewed","Recruiter call","Interview scheduled","Interview done","Offer","Rejected"]);
+const INTERVIEW=new Set(["Interview scheduled","Interview done","Offer"]);
+
+const PREP=[
+ ["Resume (ATS-friendly)",[
+  ["r1","Plain single-column layout: no colours, photos, tables, icons or graphics"],
+  ["r2","Standard headings: Summary, Skills, Experience, Projects, Education"],
+  ["r3","Keywords from JD in summary, skills and recent roles"],
+  ["r4","One master resume ready"],
+  ["r5","Tailored copy per company, saved as Company_Role (log version here)"]]],
+ ["Tracking",[
+  ["t1","Log every application: company, source, JD, resume version"],
+  ["t2","Paste the full JD (postings get taken down)"],
+  ["t3","Update status after every call or email"],
+  ["t4","Apply to 20 jobs per day (Naukri, LinkedIn, career portals)"]]],
+ ["Self-intro",[
+  ["i1","Under 60 seconds, confident and crisp"],
+  ["i2","Weave in keywords from the JD you're interviewing for"],
+  ["i3","Practise aloud / record yourself several times"]]],
+ ["Career story",[
+  ["c1","Frame the move as rebuilding your career, not 'moved to bench'"],
+  ["c2","Say what you're learning now that's relevant to the JD"],
+  ["c3","Request early release; be ready to state availability"]]],
+ ["Naukri & LinkedIn",[
+  ["n1","Consider Naukri paid services (resume, profile monitoring, apply-on-behalf)"],
+  ["n2","Strong LinkedIn About section"],
+  ["n3","Clear description for each company/role on LinkedIn"],
+  ["n4","Grow connections daily; follow people who post jobs"],
+  ["n5","Ask for referrals"]]],
+ ["Networking & targeting",[
+  ["w1","Talk to friends who recently switched jobs"],
+  ["w2","Talk to people in good product companies"],
+  ["w3","Focus on product-based companies (Hyderabad)"]]],
+ ["Technical prep (7–10 days before calls)",[
+  ["p1","Playwright + TypeScript"],["p2","Playwright MCP"],["p3","Promptfoo"],["p4","DeepEval"],
+  ["p5","API testing + REST Assured"],["p6","Selenium + Java"],["p7","Java coding basics / common programs"],
+  ["p8","Explain each project clearly (problem, your role, impact)"],
+  ["p9","2 'failure → what I learned' stories"],["p10","Other scenario / behavioural questions"]]],
+ ["Quick-revision notebooks",[
+  ["b1","Playwright book"],["b2","Java book"],["b3","Promptfoo / DeepEval book"],["b4","API / REST Assured book"],["b5","Selenium book"]]]
+];
+
+const $=s=>document.querySelector(s);
+const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
+const today=()=>new Date().toISOString().slice(0,10);
+const save=(()=>{let t;return()=>{try{localStorage.setItem('jht_state',JSON.stringify(S))}catch(e){}$('#saveState').textContent='Saving…';clearTimeout(t);t=setTimeout(publish,1200)}})();
+let art=null;
+async function publish(){
+  if(!art){$('#saveState').textContent='Saved on this device';return}
+  const json=JSON.stringify(S).replace(/</g,'\\u003c');
+  const html=TEMPLATE.replace(/(<script id="state" type="application\/json">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+json+b);
+  try{await art.publish(html);$('#saveState').textContent='Saved'}catch(e){$('#saveState').textContent=(e&&/not_(granted|writer)/.test(String(e.code||e.message)))?'Read-only':'Not saved — try again'}
+}
+(window.claude&&claude.use?claude.use("artifact"):Promise.resolve(null)).then(a=>{art=a;$('#saveState').textContent=a?'':'Saved on this device'}).catch(()=>{});
+
+// tabs
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  ['dash','apps','prep'].forEach(id=>$('#'+id).hidden=id!==b.dataset.tab);render()});
+
+function bars(box,counts,total){box.replaceChildren();const keys=Object.keys(counts).filter(k=>counts[k]);
+  if(!keys.length){box.append(el('div','empty','No applications yet.'));return}
+  keys.sort((a,b)=>counts[b]-counts[a]).forEach(k=>{const r=el('div','row');r.append(el('span','',k),el('b','',counts[k]));
+    const bar=el('div','bar'),i=el('i');i.style.width=(100*counts[k]/total)+'%';bar.append(i);box.append(r,bar)})}
+
+function renderDash(){
+  const A=S.apps.filter(a=>a.status!=='Saved (not applied)'),t=today(),n=A.length;
+  const td=A.filter(a=>a.date===t).length;
+  $('#todayTxt').textContent=td+' / '+S.goal;$('#todayBar').style.width=Math.min(100,100*td/S.goal)+'%';$('#goal').value=S.goal;
+  const resp=A.filter(a=>RESPONDED.has(a.status)).length,iv=A.filter(a=>INTERVIEW.has(a.status)).length;
+  const k=[["Applied",n],["Responses",resp],["Response rate",n?Math.round(100*resp/n)+'%':'–'],["Interviews",iv],["Offers",A.filter(a=>a.status==='Offer').length],["Product cos",A.filter(a=>a.type==='Product').length]];
+  const g=$('#kpis');g.replaceChildren();k.forEach(([l,v])=>{const c=el('div','card kpi');c.append(el('div','n',v),el('div','l',l));g.append(c)});
+  const bs={},bo={};A.forEach(a=>{bs[a.status]=(bs[a.status]||0)+1;bo[a.source]=(bo[a.source]||0)+1});
+  bars($('#byStatus'),bs,n);bars($('#bySource'),bo,n);
+  const up=A.filter(a=>a.nextDate&&a.nextDate>=t).sort((a,b)=>a.nextDate.localeCompare(b.nextDate)).slice(0,6);
+  const u=$('#upcoming');u.replaceChildren();if(!up.length)u.append(el('div','empty','Nothing scheduled.'));
+  up.forEach(a=>{const r=el('div','row');r.append(el('span','',a.company+' — '+(a.next||'Next step')),el('b','',a.nextDate));u.append(r)});
+  const p=$('#prepProg');p.replaceChildren();PREP.forEach(([title,items])=>{const d=items.filter(i=>S.checks[i[0]]).length;
+    const r=el('div','row');r.append(el('span','',title),el('span','sub',d+'/'+items.length));const bar=el('div','bar'),i=el('i');i.style.width=(100*d/items.length)+'%';bar.append(i);p.append(r,bar)});
+}
+
+function pillClass(s){return s==='Offer'?'pill good':s==='Rejected'?'pill bad':s==='No response'?'pill mute':'pill'}
+function renderList(){
+  const q=$('#q').value.toLowerCase(),fs=$('#fStatus').value,fo=$('#fSource').value;
+  const L=$('#list');L.replaceChildren();
+  const A=S.apps.filter(a=>(!fs||a.status===fs)&&(!fo||a.source===fo)&&(!q||[a.company,a.role,a.notes,a.jd,a.contact].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(!A.length){L.append(el('div','empty',S.apps.length?'No matches.':'No applications yet. Tap + Add to log your first one.'));return}
+  A.forEach(a=>{const c=el('div','app'),top=el('div','top'),l=el('div');
+    l.append(el('div','co',a.company),el('div','meta',[a.role,a.source,a.date].filter(Boolean).join(' · ')));
+    top.append(l,el('span',pillClass(a.status),a.status));c.append(top);
+    if(a.resume||a.next)c.append(el('div','meta',[a.resume&&('Resume: '+a.resume),a.next&&('Next: '+a.next+(a.nextDate?' ('+a.nextDate+')':''))].filter(Boolean).join(' · ')));
+    c.onclick=()=>openForm(a.id);L.append(c)})
+}
+
+function renderPrep(){
+  const P=$('#prepList');P.replaceChildren();
+  PREP.forEach(([title,items])=>{const g=el('div','card grp'),h=el('h2');const d=items.filter(i=>S.checks[i[0]]).length;
+    h.append(el('span','',title),el('span','sub',d+'/'+items.length));g.append(h);
+    items.forEach(([id,txt])=>{const lab=el('label','chk'+(S.checks[id]?' done':'')),cb=el('input');cb.type='checkbox';cb.checked=!!S.checks[id];
+      cb.onchange=()=>{if(cb.checked)S.checks[id]=true;else delete S.checks[id];lab.classList.toggle('done',cb.checked);h.lastChild.textContent=items.filter(i=>S.checks[i[0]]).length+'/'+items.length;save()};
+      lab.append(cb,el('span','',txt));g.append(lab)});P.append(g)})
+}
+function render(){renderDash();renderList();renderPrep()}
+
+// selects
+function fill(sel,opts,any){sel.replaceChildren();if(any){const o=el('option','',any);o.value='';sel.append(o)}opts.forEach(v=>sel.append(el('option','',v)))}
+fill($('#fStatus'),STATUSES,'All statuses');fill($('#fSource'),SOURCES,'All sources');
+const F=$('#frm');fill(F.source,SOURCES);fill(F.status,STATUSES);
+['#q','#fStatus','#fSource'].forEach(s=>$(s).addEventListener('input',renderList));
+$('#goal').addEventListener('change',e=>{const v=parseInt(e.target.value,10);if(v>0){S.goal=v;renderDash();save()}});
+
+// form
+let editing=null;const FIELDS=['company','role','source','date','status','type','resume','contact','link','jd','next','nextDate','notes'];
+function openForm(id){editing=id||null;const a=S.apps.find(x=>x.id===id)||{date:today(),status:'Applied',source:'Naukri',type:'Product'};
+  FIELDS.forEach(f=>F[f].value=a[f]||'');$('#dlgTitle').textContent=id?'Edit application':'Add application';$('#delBtn').hidden=!id;$('#dlg').showModal()}
+$('#addBtn').onclick=()=>openForm();
+$('#cancelBtn').onclick=()=>$('#dlg').close();
+let delArmed=false;$('#delBtn').onclick=()=>{if(!delArmed){delArmed=true;$('#delBtn').textContent='Tap again to delete';setTimeout(()=>{delArmed=false;$('#delBtn').textContent='Delete'},3000);return}
+  S.apps=S.apps.filter(x=>x.id!==editing);delArmed=false;$('#delBtn').textContent='Delete';$('#dlg').close();render();save()};
+F.addEventListener('submit',e=>{e.preventDefault();const o={};FIELDS.forEach(f=>o[f]=F[f].value.trim());
+  if(editing){Object.assign(S.apps.find(x=>x.id===editing),o)}else{o.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);o.created=new Date().toISOString();S.apps.push(o)}
+  $('#dlg').close();render();save()});
+
+$('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,1));$('#copyMsg').textContent='Copied'}catch(e){$('#copyMsg').textContent='Copy blocked here'}};
+$('#impBtn').onclick=()=>{try{const d=JSON.parse($('#impText').value);if(!Array.isArray(d.apps))throw new Error('not tracker data');
+  const norm=u=>{try{const x=new URL(u);return x.origin+x.pathname.replace(/\/+$/,'')}catch(e){return u||''}};let a=0,up=0;
+  d.apps.forEach(x=>{const m=S.apps.find(y=>y.id===x.id||(x.link&&norm(y.link)===norm(x.link)));if(m){Object.assign(m,x,{id:m.id});up++}else{S.apps.push(Object.assign({id:x.id||Date.now().toString(36)},x));a++}});
+  Object.assign(S.checks,d.checks||{});if(d.goal)S.goal=d.goal;$('#impText').value='';$('#impMsg').textContent='Imported: '+a+' new, '+up+' updated.';render();save()}
+ catch(e){$('#impMsg').textContent='Couldn\'t import: '+e.message}};
+render();
+</script>
+</body>
+</html>

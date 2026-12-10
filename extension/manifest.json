@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Job Hunt Tracker",
+  "version": "1.0.0",
+  "description": "One-click save of job posts from Naukri, LinkedIn and career portals into a local job-search dashboard.",
+  "permissions": ["storage", "unlimitedStorage", "activeTab", "scripting", "contextMenus", "downloads"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Save this job",
+    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Save this job"
+    }
+  }
+}
