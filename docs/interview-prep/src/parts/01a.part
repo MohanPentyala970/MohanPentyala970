@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Playwright + TypeScript + Playwright MCP – Interview Prep</title>
+<link rel="stylesheet" href="style.css"></head><body>
+
+<h1>Playwright + TypeScript + Playwright MCP</h1>
+<div class="subtitle">Interview preparation book · written from a senior QE architect's view · tuned to Mohan's resume (AI QE / SDET Lead, 13+ yrs)</div>
+
+<div class="box"><b>How to use this book.</b> Read sections 1–4 first (concepts + framework). Type out the code in section 4 and 5 once yourself — interviewers often ask you to write a Page Object or a login test live. Sections 9–11 are pure Q&amp;A: read them aloud. Section 12 is your 15-minute revision before the call.</div>
+
+<h3>Contents</h3>
+<ol class="toc">
+<li>Playwright in 2 minutes – what to say first</li>
+<li>Architecture &amp; core concepts (browser, context, page, auto-wait, locators)</li>
+<li>Setup &amp; command cheat sheet</li>
+<li>Framework design – folder structure + full code (config, pages, fixtures, auth, API, data)</li>
+<li>Login scenario – test case design + complete automated tests</li>
+<li>Scenario programs – frames, tabs, upload/download, dialogs, network mocking, tables, API+UI, visual, accessibility…</li>
+<li>Parallel run, retries, tags, sharding, flaky tests, debugging</li>
+<li>CI/CD – GitHub Actions, Jenkins, Docker, reporting</li>
+<li>Playwright MCP &amp; AI-assisted test creation (Planner/Generator/Healer agents)</li>
+<li>Interview Q&amp;A – basic → architect level (50+ questions)</li>
+<li>TypeScript essentials + coding programs asked in QE interviews</li>
+<li>Last-15-minutes revision sheet + questions to ask the interviewer</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2>1. Playwright in 2 minutes – what to say first</h2>
+<p>When an interviewer says <i>"Tell me about Playwright"</i> or <i>"Why Playwright?"</i>, answer in this order: <b>what it is → why it is better → how you used it.</b></p>
+<div class="box say">"Playwright is an open-source end-to-end testing framework from Microsoft. One API drives Chromium, Firefox and WebKit, in TypeScript, JavaScript, Python, Java or .NET. It talks to the browser over a single WebSocket connection (CDP for Chromium and Playwright's own protocols for Firefox and WebKit) instead of the HTTP-per-command WebDriver protocol, so it is fast. Its biggest strengths are <b>auto-waiting</b> and <b>web-first assertions</b> that remove most flakiness, <b>browser contexts</b> that give every test a clean, isolated session in milliseconds, built-in <b>parallelism</b>, <b>API testing</b>, <b>network mocking</b> and the <b>Trace Viewer</b> for debugging. In my last project I automated 110 test cases in 30 days with Playwright and TypeScript, using a Page Object + fixtures framework, and I used AI agents through Playwright MCP to speed up script creation."</div>
+
+<h3>Key selling points (memorise these 8)</h3>
+<table>
+<tr><th>Feature</th><th>What it means in practice</th></tr>
+<tr><td>Auto-wait</td><td>Before click/fill it waits until the element is attached, visible, stable, enabled, and receives events. No <code>Thread.sleep</code>, almost no explicit waits.</td></tr>
+<tr><td>Web-first assertions</td><td><code>await expect(locator).toHaveText('x')</code> retries until true or timeout (default 5 s).</td></tr>
+<tr><td>Browser contexts</td><td>An incognito-like profile inside one browser. Each test gets a new context → full isolation (cookies, storage) at low cost.</td></tr>
+<tr><td>Cross-browser</td><td>Chromium, Firefox, WebKit (Safari engine) + mobile emulation (viewport, touch, user agent).</td></tr>
+<tr><td>Test runner built in</td><td><code>@playwright/test</code>: fixtures, parallel workers, retries, projects, sharding, reporters. No TestNG/Mocha needed.</td></tr>
+<tr><td>Network control</td><td><code>page.route()</code> to mock, block or modify requests; wait for specific responses.</td></tr>
+<tr><td>API testing</td><td><code>request</code> fixture for REST calls – use for setup data or pure API suites.</td></tr>
+<tr><td>Tooling</td><td>Codegen, UI mode, Inspector/debug, Trace Viewer, HTML report, VS Code extension, MCP server and test agents for AI.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 class="page">2. Architecture &amp; core concepts</h2>
+<h3>2.1 Object hierarchy</h3>
+<pre>Browser                 <span class="c">// one Chromium / Firefox / WebKit process</span>
+ └── BrowserContext     <span class="c">// isolated session: cookies, localStorage, permissions</span>
+      ├── Page          <span class="c">// a tab</span>
+      │    └── Frame    <span class="c">// main frame + iframes</span>
+      └── Page          <span class="c">// popup / new tab opens in the SAME context</span></pre>
+<ul>
+<li><b>Browser</b> is expensive to launch – the runner launches it once per worker.</li>
+<li><b>Context</b> is cheap – a new one per test. This is why Playwright tests don't leak state into each other.</li>
+<li><b>Page</b> – the fixture <code>page</code> you get in each test is a page in a fresh context.</li>
+<li>Two users chatting with each other = two contexts in the same test.</li>
+</ul>
+
+<h3>2.2 Playwright vs Selenium – how they talk to the browser</h3>
+<table>
+<tr><th></th><th>Selenium WebDriver</th><th>Playwright</th></tr>
+<tr><td>Protocol</td><td>W3C WebDriver over HTTP; one request per command via a driver binary (chromedriver)</td><td>One persistent WebSocket; CDP for Chromium, patched protocols for Firefox/WebKit</td></tr>
+<tr><td>Waiting</td><td>You write implicit/explicit waits</td><td>Auto-wait + retrying assertions</td></tr>
+<tr><td>Isolation</td><td>New driver = new browser (slow)</td><td>New context per test (ms)</td></tr>
+<tr><td>Runner</td><td>External (TestNG, JUnit, NUnit)</td><td>Built in (@playwright/test)</td></tr>
+<tr><td>Network mocking</td><td>Not native (needs proxy / CDP via Selenium 4 DevTools)</td><td>Native <code>page.route</code></td></tr>
+<tr><td>Multi-tab, iframes, shadow DOM</td><td>switchTo() needed; shadow DOM is awkward</td><td>Tabs are Page objects; <code>frameLocator</code>; CSS pierces open shadow DOM automatically</td></tr>
+<tr><td>Languages</td><td>Java, C#, Python, JS, Ruby</td><td>TS/JS, Python, Java, .NET</td></tr>
+<tr><td>Browsers</td><td>Real Chrome, Firefox, Safari, Edge, IE (legacy)</td><td>Chromium, Firefox, WebKit (+ branded Chrome/Edge channels). No real Safari on Windows</td></tr>
+<tr><td>Ecosystem</td><td>Very mature, Grid, Appium for mobile</td><td>Younger but fast-growing; no native mobile-app testing</td></tr>
+</table>
+
+<h3>2.3 Locators – the most asked topic</h3>
+<p>A <b>Locator</b> is a lazy description of how to find an element. It is resolved fresh every time you act on it, so it never goes "stale" like a Selenium <code>WebElement</code>.</p>
+<p><b>Recommended priority</b> (user-facing first, implementation details last):</p>
+<pre>page.getByRole('button', { name: 'Sign in' })   <span class="c">// 1. role + accessible name – best</span>
+page.getByLabel('Email')                        <span class="c">// 2. form fields by label</span>
+page.getByPlaceholder('Search products')
+page.getByText('Welcome, Mohan')                <span class="c">// 3. visible text</span>
+page.getByAltText('Company logo')
+page.getByTitle('Close')
+page.getByTestId('cart-count')                  <span class="c">// 4. data-testid – stable contract with devs</span>
+page.locator('#orders table tr.selected')       <span class="c">// 5. CSS – last resort</span>
+page.locator('//div[@class="x"]')               <span class="c">// XPath – avoid</span></pre>
+<h4>Filtering &amp; chaining</h4>
+<pre>const row = page.getByRole('row').filter({ hasText: 'ORD-1001' });
+await row.getByRole('button', { name: 'Cancel' }).click();
+
+page.getByRole('listitem').filter({ has: page.getByText('In stock') });
+page.getByRole('listitem').filter({ hasNotText: 'Sold out' });
+page.getByRole('listitem').nth(2);   <span class="c">// .first(), .last()</span>
+page.getByRole('button').and(page.getByTitle('Subscribe'));
+page.getByText('Accept').or(page.getByText('OK'));</pre>
+<p><b>Strictness:</b> an action on a locator that matches more than one element throws a <i>strict mode violation</i>. This is a feature – it stops you clicking the wrong element. Fix it by making the locator more specific, not by adding <code>.first()</code> everywhere.</p>
+<p>To set a custom test id attribute: <code>use: { testIdAttribute: 'data-qa' }</code> in config.</p>
+
+<h3>2.4 Auto-waiting &amp; actionability</h3>
+<table>
+<tr><th>Action</th><th>Checks done before acting</th></tr>
+<tr><td>click, dblclick, check, hover, tap</td><td>Attached · Visible · Stable (not animating) · Receives events (not covered by another element) · Enabled</td></tr>
+<tr><td>fill, clear</td><td>Attached · Visible · Enabled · Editable</td></tr>
+<tr><td>selectOption</td><td>Attached · Visible · Enabled</td></tr>
+</table>
+<p>If a check fails within the action timeout, the error message tells you exactly which one – e.g. <i>"element is not visible"</i>, <i>"&lt;div class=overlay&gt; intercepts pointer events"</i>.</p>
+
+<h3>2.5 Assertions</h3>
+<pre><span class="c">// Web-first (auto-retrying) – always prefer these</span>
+await expect(page).toHaveURL(/dashboard/);
+await expect(page).toHaveTitle('Dashboard');
+await expect(locator).toBeVisible();            <span class="c">// toBeHidden, toBeEnabled, toBeDisabled, toBeChecked</span>
+await expect(locator).toHaveText('Saved');      <span class="c">// exact; toContainText for partial</span>
+await expect(locator).toHaveValue('mohan@x.com');
+await expect(locator).toHaveCount(5);
+await expect(locator).toHaveAttribute('aria-invalid', 'true');
+await expect(locator).toHaveClass(/active/);
+await expect(page).toHaveScreenshot();          <span class="c">// visual comparison</span>
+
+<span class="c">// Soft assertion – test continues, fails at the end</span>
+await expect.soft(locator).toHaveText('x');
+
+<span class="c">// Generic (NOT retrying) – for plain values</span>
+expect(total).toBe(300);
+expect(list).toContain('Admin');
+expect(obj).toEqual({ id: 1, name: 'A' });
+
+<span class="c">// Retry custom logic</span>
+await expect.poll(async () => (await api.getOrder(id)).status, { timeout: 30_000 }).toBe('SHIPPED');
+await expect(async () => {
+  const res = await request.get('/health');
+  expect(res.status()).toBe(200);
+}).toPass({ timeout: 20_000 });</pre>
+<div class="box warn"><b>Classic mistake:</b> <code>expect(await locator.textContent()).toBe('Saved')</code> reads the text <i>once</i> – flaky. Write <code>await expect(locator).toHaveText('Saved')</code> instead. Interviewers love this one.</div>
+
+<h3>2.6 Timeouts (know the defaults)</h3>
+<table>
+<tr><th>Timeout</th><th>Default</th><th>Where to change</th></tr>
+<tr><td>Test timeout</td><td>30 s</td><td><code>timeout</code> in config / <code>test.setTimeout()</code> / <code>test.slow()</code> (×3)</td></tr>
+<tr><td>Expect timeout</td><td>5 s</td><td><code>expect: { timeout }</code> / per assertion <code>{ timeout }</code></td></tr>
+<tr><td>Action timeout</td><td>none (bounded by test)</td><td><code>use: { actionTimeout }</code></td></tr>
+<tr><td>Navigation timeout</td><td>none (bounded by test)</td><td><code>use: { navigationTimeout }</code></td></tr>
+<tr><td>Global timeout</td><td>none</td><td><code>globalTimeout</code> – whole run</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2>3. Setup &amp; command cheat sheet</h2>
+<pre>npm init playwright@latest          <span class="c"># scaffolds config, example tests, GitHub workflow</span>
+npx playwright install --with-deps  <span class="c"># browsers + OS dependencies</span>
+
+npx playwright test                         <span class="c"># run all</span>
+npx playwright test tests/ui/login.spec.ts  <span class="c"># one file</span>
+npx playwright test -g "valid login"        <span class="c"># by title (grep)</span>
+npx playwright test --grep @smoke           <span class="c"># by tag;  --grep-invert @slow</span>
+npx playwright test --project=chromium      <span class="c"># one project</span>
+npx playwright test --headed --workers=1    <span class="c"># watch it, serially</span>
+npx playwright test --ui                    <span class="c"># UI mode: watch, time-travel, pick locators</span>
+npx playwright test --debug                 <span class="c"># Inspector, step through</span>
+npx playwright test --last-failed           <span class="c"># re-run failures only</span>
+npx playwright test --repeat-each=10        <span class="c"># hunt flakiness</span>
+npx playwright test --shard=2/4             <span class="c"># CI split across machines</span>
+npx playwright codegen https://app.example.com   <span class="c"># record actions → code</span>
+npx playwright show-report                  <span class="c"># open HTML report</span>
+npx playwright show-trace trace.zip         <span class="c"># Trace Viewer</span>
+npx playwright init-agents --loop=vscode    <span class="c"># AI test agents (planner/generator/healer)</span></pre>

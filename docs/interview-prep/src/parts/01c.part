@@ -1,0 +1,338 @@
+
+<!-- ============================================================ -->
+<h2 class="page">5. Login scenario – test design + automation</h2>
+<p>"<b>Write test cases for a login page</b>" is the most common scenario question. A senior answer is structured by category, then you say which ones you'd automate and at which layer (UI / API / unit).</p>
+
+<h3>5.1 How to answer (structure)</h3>
+<ol>
+<li>Clarify requirements first: login by email or username? Password rules? Lockout after N attempts? Remember me? SSO / MFA / OTP? Session timeout?</li>
+<li>List test cases by category: functional positive, negative, boundary, UI/usability, security, session, accessibility, compatibility, performance.</li>
+<li>Prioritise: smoke = valid login + invalid login + logout. Regression = the rest.</li>
+<li>Decide the layer: validation rules and lockout logic are cheaper at API level; one or two UI tests prove the wiring.</li>
+</ol>
+
+<h3>5.2 Test cases</h3>
+<table>
+<tr><th>#</th><th>Category</th><th>Scenario</th><th>Expected</th><th>Auto?</th></tr>
+<tr><td>1</td><td>Positive</td><td>Valid email + valid password</td><td>Redirect to dashboard, welcome name shown</td><td>UI smoke</td></tr>
+<tr><td>2</td><td>Positive</td><td>Login with Enter key instead of button</td><td>Logs in</td><td>UI</td></tr>
+<tr><td>3</td><td>Positive</td><td>Email in different case (MOHAN@X.COM)</td><td>Logs in (email case-insensitive)</td><td>API</td></tr>
+<tr><td>4</td><td>Positive</td><td>"Remember me" checked, close &amp; reopen browser</td><td>Still logged in until expiry</td><td>UI</td></tr>
+<tr><td>5</td><td>Negative</td><td>Valid email + wrong password</td><td>Generic error "Invalid email or password"</td><td>UI + API</td></tr>
+<tr><td>6</td><td>Negative</td><td>Unregistered email</td><td>Same generic error (no user enumeration)</td><td>API</td></tr>
+<tr><td>7</td><td>Negative</td><td>Empty email / empty password / both empty</td><td>Field-level required messages; no request sent</td><td>UI</td></tr>
+<tr><td>8</td><td>Negative</td><td>Invalid email format (abc, abc@, @x.com)</td><td>"Enter a valid email"</td><td>UI data-driven</td></tr>
+<tr><td>9</td><td>Negative</td><td>Password case changed (Test@123 vs test@123)</td><td>Rejected – password is case-sensitive</td><td>API</td></tr>
+<tr><td>10</td><td>Negative</td><td>Leading/trailing spaces in email</td><td>Trimmed (or clear rule) – as per requirement</td><td>API</td></tr>
+<tr><td>11</td><td>Boundary</td><td>Password at min-1, min, max, max+1 length</td><td>Per rules</td><td>API</td></tr>
+<tr><td>12</td><td>Account</td><td>Locked / disabled / unverified account</td><td>Specific message, no login</td><td>API</td></tr>
+<tr><td>13</td><td>Security</td><td>5 wrong attempts</td><td>Account locked or CAPTCHA / rate limit</td><td>API</td></tr>
+<tr><td>14</td><td>Security</td><td>SQL injection <code>' OR '1'='1</code>, XSS <code>&lt;script&gt;</code> in fields</td><td>Rejected safely, no script execution</td><td>API + UI</td></tr>
+<tr><td>15</td><td>Security</td><td>Password field masked; show/hide toggle works; no autocomplete leak</td><td>type=password</td><td>UI</td></tr>
+<tr><td>16</td><td>Security</td><td>Credentials sent over HTTPS, not in URL/query string; token in HttpOnly, Secure cookie</td><td>As stated</td><td>API / manual</td></tr>
+<tr><td>17</td><td>Session</td><td>Logout, then browser Back</td><td>Protected page not shown; redirected to login</td><td>UI</td></tr>
+<tr><td>18</td><td>Session</td><td>Open /dashboard directly without login</td><td>Redirect to /login (with return URL)</td><td>UI</td></tr>
+<tr><td>19</td><td>Session</td><td>Session timeout after idle period</td><td>Logged out, message shown</td><td>UI (clock API)</td></tr>
+<tr><td>20</td><td>Session</td><td>Login in two browsers / tabs; logout in one</td><td>Per policy</td><td>UI (2 contexts)</td></tr>
+<tr><td>21</td><td>Navigation</td><td>Forgot password link</td><td>Opens reset page</td><td>UI</td></tr>
+<tr><td>22</td><td>Accessibility</td><td>Keyboard only (Tab order), labels, screen-reader names, contrast</td><td>No axe violations</td><td>UI (axe)</td></tr>
+<tr><td>23</td><td>Compatibility</td><td>Chrome, Firefox, Safari, mobile viewport</td><td>Same behaviour</td><td>Projects</td></tr>
+<tr><td>24</td><td>Performance</td><td>Login API under 500 concurrent users</td><td>p95 &lt; SLA</td><td>JMeter/k6</td></tr>
+<tr><td>25</td><td>Error handling</td><td>Auth service down (500)</td><td>Friendly error, no stack trace</td><td>UI (mock)</td></tr>
+</table>
+
+<h3>5.3 Complete login spec</h3>
+<div class="file">tests/ui/login.spec.ts</div>
+<pre>import { test, expect } from '../../src/fixtures/test';
+
+test.describe('Login', () => {
+  test.beforeEach(async ({ loginPage }) => {
+    await loginPage.open();
+  });
+
+  test('valid user can log in @smoke', async ({ loginPage, dashboardPage, page }) => {
+    await loginPage.login(process.env.APP_USER!, process.env.APP_PASS!);
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(dashboardPage.welcome).toContainText('Welcome');
+  });
+
+  test('login works with the Enter key', async ({ loginPage, page }) => {
+    await loginPage.email.fill(process.env.APP_USER!);
+    await loginPage.password.fill(process.env.APP_PASS!);
+    await loginPage.password.press('Enter');
+    await expect(page).toHaveURL(/\/dashboard/);
+  });
+
+  <span class="c">// ---------- data-driven negative tests ----------</span>
+  const invalid = [
+    { title: 'wrong password',   email: 'user@test.example',  pass: 'Wrong@123', msg: 'Invalid email or password' },
+    { title: 'unknown email',    email: 'nobody@test.example', pass: 'Test@123', msg: 'Invalid email or password' },
+    { title: 'password case',    email: 'user@test.example',  pass: 'test@12345', msg: 'Invalid email or password' },
+    { title: 'sql injection',    email: "' OR '1'='1",          pass: "' OR '1'='1", msg: 'Enter a valid email' },
+  ];
+  for (const c of invalid) {
+    test(`login fails – ${c.title} @regression`, async ({ loginPage, page }) => {
+      await loginPage.login(c.email, c.pass);
+      await expect(loginPage.error).toHaveText(c.msg);
+      await expect(page).toHaveURL(/\/login/);
+    });
+  }
+
+  test('required field messages', async ({ loginPage, page }) => {
+    await loginPage.signIn.click();
+    await expect(page.getByText('Email is required')).toBeVisible();
+    await expect(page.getByText('Password is required')).toBeVisible();
+  });
+
+  test('password is masked', async ({ loginPage }) => {
+    await expect(loginPage.password).toHaveAttribute('type', 'password');
+  });
+
+  test('user is locked after 5 failed attempts', async ({ loginPage, tempUser }) => {
+    for (let i = 0; i &lt; 5; i++) {
+      await loginPage.login(tempUser.email, 'Wrong@123');
+      await expect(loginPage.error).toBeVisible();
+    }
+    await loginPage.login(tempUser.email, tempUser.password);       <span class="c">// even correct password</span>
+    await expect(loginPage.error).toContainText('locked');
+  });
+
+  test('logout then Back does not show dashboard', async ({ loginPage, dashboardPage, page }) => {
+    await loginPage.login(process.env.APP_USER!, process.env.APP_PASS!);
+    await dashboardPage.logout();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test('friendly error when auth service is down', async ({ loginPage, page }) => {
+    await page.route('**/api/auth/login', (route) =>
+      route.fulfill({ status: 500, json: { error: 'Internal Server Error' } }));
+    await loginPage.login('user@test.example', 'Test@12345');
+    await expect(loginPage.error).toHaveText('Something went wrong. Please try again.');
+  });
+});
+
+test('protected page redirects to login', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/login/);
+  await context.close();
+});</pre>
+
+<h3>5.4 Same login at API level (fast negative coverage)</h3>
+<div class="file">tests/api/auth.api.spec.ts</div>
+<pre>import { test, expect } from '@playwright/test';
+
+const url = `${process.env.API_URL}/auth/login`;
+
+test('POST /auth/login returns a token', async ({ request }) => {
+  const res = await request.post(url, {
+    data: { email: process.env.APP_USER, password: process.env.APP_PASS },
+  });
+  expect(res.status()).toBe(200);
+  const body = await res.json();
+  expect(body.token).toBeTruthy();
+  expect(body.user.email).toBe(process.env.APP_USER);
+  expect(body).not.toHaveProperty('password');            <span class="c">// no sensitive data leak</span>
+});
+
+for (const [title, payload, status] of [
+  ['wrong password', { email: 'user@test.example', password: 'x' }, 401],
+  ['missing password', { email: 'user@test.example' }, 400],
+  ['empty body', {}, 400],
+] as const) {
+  test(`login – ${title} → ${status}`, async ({ request }) => {
+    const res = await request.post(url, { data: payload });
+    expect(res.status()).toBe(status);
+  });
+}</pre>
+
+<!-- ============================================================ -->
+<h2 class="page">6. Scenario programs (frequently asked "how do you handle…")</h2>
+
+<h3>6.1 Dropdowns, checkboxes, radio</h3>
+<pre>await page.getByLabel('Country').selectOption('India');                <span class="c">// by value or label</span>
+await page.getByLabel('Skills').selectOption(['java', 'playwright']);  <span class="c">// multi-select</span>
+await page.getByRole('checkbox', { name: 'I agree' }).check();
+await expect(page.getByRole('radio', { name: 'Male' })).toBeChecked();
+
+<span class="c">// Custom (non-&lt;select&gt;) dropdown, e.g. React/Angular combobox</span>
+await page.getByRole('combobox', { name: 'City' }).click();
+await page.getByRole('option', { name: 'Hyderabad' }).click();</pre>
+
+<h3>6.2 iFrames</h3>
+<pre>const frame = page.frameLocator('iframe#payment');
+await frame.getByLabel('Card number').fill('4111111111111111');
+<span class="c">// or from a locator</span>
+const f = page.locator('iframe[title="Payment"]').contentFrame();
+await f.getByRole('button', { name: 'Pay' }).click();</pre>
+
+<h3>6.3 New tab / popup window</h3>
+<pre>const pagePromise = page.context().waitForEvent('page');   <span class="c">// start waiting BEFORE the click</span>
+await page.getByRole('link', { name: 'Open invoice' }).click();
+const invoice = await pagePromise;
+await invoice.waitForLoadState();
+await expect(invoice).toHaveTitle(/Invoice/);
+await invoice.close();                                       <span class="c">// back to `page` – no switchTo needed</span></pre>
+
+<h3>6.4 JavaScript alerts / confirm / prompt</h3>
+<pre>page.once('dialog', async (dialog) => {
+  expect(dialog.type()).toBe('confirm');
+  expect(dialog.message()).toBe('Delete this record?');
+  await dialog.accept();          <span class="c">// dialog.dismiss();  prompt: dialog.accept('text')</span>
+});
+await page.getByRole('button', { name: 'Delete' }).click();</pre>
+<p>Note: by default Playwright auto-<b>dismisses</b> dialogs if no listener is registered.</p>
+
+<h3>6.5 File upload &amp; download</h3>
+<pre><span class="c">// Upload</span>
+await page.getByLabel('Upload resume').setInputFiles('test-data/resume.pdf');
+await page.getByLabel('Attachments').setInputFiles(['a.png', 'b.png']);
+await page.getByLabel('Upload resume').setInputFiles([]);       <span class="c">// clear</span>
+<span class="c">// Upload when there is no &lt;input&gt; visible (custom button)</span>
+const chooserPromise = page.waitForEvent('filechooser');
+await page.getByRole('button', { name: 'Browse' }).click();
+(await chooserPromise).setFiles('test-data/resume.pdf');
+
+<span class="c">// Download</span>
+const downloadPromise = page.waitForEvent('download');
+await page.getByRole('button', { name: 'Export CSV' }).click();
+const download = await downloadPromise;
+expect(download.suggestedFilename()).toBe('orders.csv');
+const path = 'downloads/' + download.suggestedFilename();
+await download.saveAs(path);
+<span class="c">// then read and verify content with fs.readFileSync(path, 'utf8')</span></pre>
+
+<h3>6.6 Network – wait, mock, block, modify</h3>
+<pre><span class="c">// Wait for a specific API call triggered by a click</span>
+const respPromise = page.waitForResponse((r) => r.url().includes('/api/orders') &amp;&amp; r.request().method() === 'POST');
+await page.getByRole('button', { name: 'Place order' }).click();
+const resp = await respPromise;
+expect(resp.status()).toBe(201);
+const order = await resp.json();
+
+<span class="c">// Mock a response (test UI without backend / edge cases)</span>
+await page.route('**/api/products', (route) =>
+  route.fulfill({ status: 200, json: [{ id: 1, name: 'Laptop', price: 0 }] }));
+
+<span class="c">// Empty list state</span>
+await page.route('**/api/orders', (route) => route.fulfill({ json: [] }));
+
+<span class="c">// Modify the real response</span>
+await page.route('**/api/profile', async (route) => {
+  const response = await route.fetch();
+  const json = await response.json();
+  json.plan = 'PREMIUM';
+  await route.fulfill({ response, json });
+});
+
+<span class="c">// Block images/analytics to speed up tests</span>
+await page.route(/\.(png|jpg|gif)$/, (route) => route.abort());
+
+<span class="c">// Simulate slow network / offline</span>
+await page.route('**/api/**', async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.continue(); });
+await page.context().setOffline(true);
+
+<span class="c">// Record and replay real traffic</span>
+await page.routeFromHAR('hars/orders.har', { url: '**/api/**', update: false });</pre>
+
+<h3>6.7 Web tables – find a row and verify</h3>
+<pre><span class="c">// Click "Edit" on the row whose Email column = given value</span>
+const row = page.getByRole('row').filter({ hasText: 'mohan@test.example' });
+await row.getByRole('button', { name: 'Edit' }).click();
+
+<span class="c">// Read a whole column and verify it is sorted</span>
+await page.getByRole('columnheader', { name: 'Price' }).click();
+const prices = (await page.locator('tbody tr td:nth-child(4)').allInnerTexts())
+  .map((t) => Number(t.replace(/[^\d.]/g, '')));
+expect(prices).toEqual([...prices].sort((a, b) => a - b));
+
+<span class="c">// Count rows</span>
+await expect(page.locator('tbody tr')).toHaveCount(10);
+
+<span class="c">// Pagination – collect every page</span>
+const all: string[] = [];
+while (true) {
+  all.push(...(await page.locator('tbody tr td:first-child').allInnerTexts()));
+  const next = page.getByRole('button', { name: 'Next' });
+  if (await next.isDisabled()) break;
+  await next.click();
+}</pre>
+
+<h3>6.8 Mouse, keyboard, hover, drag &amp; drop, scroll</h3>
+<pre>await page.getByText('Products').hover();
+await page.getByRole('menuitem', { name: 'Laptops' }).click();
+await page.locator('#card-1').dragTo(page.locator('#done-column'));
+await page.getByRole('textbox').press('Control+A');
+await page.keyboard.type('Hello');                           <span class="c">// pressSequentially() for key-by-key</span>
+await page.getByText('Footer link').scrollIntoViewIfNeeded();
+await page.getByRole('button').click({ button: 'right' });   <span class="c">// dblclick(), click({ modifiers: ['Shift'] })</span></pre>
+
+<h3>6.9 Hybrid test – create data by API, verify in UI</h3>
+<pre>test('order created via API is visible in UI', async ({ request, page }) => {
+  const res = await request.post('/api/orders', { data: { product: 'Laptop', qty: 2 } });
+  const { id } = await res.json();
+
+  await page.goto(`/orders/${id}`);
+  await expect(page.getByTestId('order-status')).toHaveText('PLACED');
+  await expect(page.getByTestId('order-qty')).toHaveText('2');
+});</pre>
+
+<h3>6.10 Two users in one test (chat / approval flow)</h3>
+<pre>test('manager approves employee leave', async ({ browser }) => {
+  const empCtx = await browser.newContext({ storageState: '.auth/employee.json' });
+  const mgrCtx = await browser.newContext({ storageState: '.auth/manager.json' });
+  const emp = await empCtx.newPage();
+  const mgr = await mgrCtx.newPage();
+
+  await emp.goto('/leave/new');
+  await emp.getByLabel('Reason').fill('Family function');
+  await emp.getByRole('button', { name: 'Submit' }).click();
+
+  await mgr.goto('/approvals');
+  await mgr.getByRole('row').filter({ hasText: 'Family function' })
+           .getByRole('button', { name: 'Approve' }).click();
+
+  await emp.reload();
+  await expect(emp.getByText('Approved')).toBeVisible();
+  await empCtx.close(); await mgrCtx.close();
+});</pre>
+
+<h3>6.11 Visual, accessibility, mobile, geolocation, time</h3>
+<pre><span class="c">// Visual regression (baseline created on first run; update with --update-snapshots)</span>
+await expect(page).toHaveScreenshot('home.png', { maxDiffPixelRatio: 0.01, mask: [page.getByTestId('clock')] });
+
+<span class="c">// Accessibility with axe</span>
+import AxeBuilder from '@axe-core/playwright';
+const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+expect(results.violations).toEqual([]);
+
+<span class="c">// Mobile emulation, geolocation, locale, timezone, permissions</span>
+test.use({
+  ...devices['iPhone 14'],
+  geolocation: { latitude: 17.385, longitude: 78.4867 },     <span class="c">// Hyderabad</span>
+  permissions: ['geolocation'],
+  locale: 'en-IN',
+  timezoneId: 'Asia/Kolkata',
+});
+
+<span class="c">// Control time (session timeout, "posted 2 days ago")</span>
+await page.clock.install({ time: new Date('2026-01-01T10:00:00') });
+await page.goto('/dashboard');
+await page.clock.fastForward('31:00');                        <span class="c">// 31 minutes</span>
+await expect(page.getByText('Session expired')).toBeVisible();</pre>
+
+<h3>6.12 Shadow DOM, JS execution, screenshots</h3>
+<pre>await page.locator('my-widget').getByRole('button', { name: 'Go' }).click(); <span class="c">// open shadow DOM pierced automatically</span>
+const height = await page.evaluate(() => document.body.scrollHeight);
+await page.screenshot({ path: 'full.png', fullPage: true });
+await page.getByTestId('chart').screenshot({ path: 'chart.png' });</pre>
+
+<h3>6.13 OTP / CAPTCHA / MFA – what to say</h3>
+<ul>
+<li><b>CAPTCHA</b> is designed to block bots – never try to break it. Ask devs to disable it in test environments, use a test key (e.g. reCAPTCHA test keys) or bypass by a header/flag only in QA.</li>
+<li><b>OTP by SMS/email</b>: read it from a test inbox API (Mailosaur, MailHog, internal mail API) or a DB/test endpoint; or use a fixed OTP configured for test users.</li>
+<li><b>TOTP (authenticator app)</b>: generate the code in the test from the shared secret with a library like <code>otplib</code>.</li>
+<li>Best: authenticate once (setup project) and reuse <code>storageState</code>, so MFA happens once per run.</li>
+</ul>

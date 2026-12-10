@@ -1,0 +1,248 @@
+
+<!-- ============================================================ -->
+<h2 class="page">7. Parallelism, tags, retries, flaky tests, debugging</h2>
+
+<h3>7.1 Parallel execution</h3>
+<ul>
+<li>Playwright runs <b>test files</b> in parallel across <b>workers</b> (separate OS processes, each with its own browser). Tests inside one file run in order unless <code>fullyParallel: true</code> or <code>test.describe.configure({ mode: 'parallel' })</code>.</li>
+<li>Workers: <code>--workers=4</code> or <code>workers: '50%'</code> of CPU cores.</li>
+<li>Dependent steps that must run in order: <code>test.describe.configure({ mode: 'serial' })</code> – if one fails, the rest are skipped. Use sparingly; independent tests are better.</li>
+<li><b>Sharding</b> splits the suite across machines: <code>--shard=1/4 … 4/4</code>, with the <code>blob</code> reporter and <code>npx playwright merge-reports</code> to get one HTML report.</li>
+<li>For parallel safety: unique test data per test (factory), no shared accounts that tests modify, cleanup in fixtures.</li>
+</ul>
+
+<h3>7.2 Tags, annotations, steps</h3>
+<pre>test('checkout with UPI', { tag: ['@smoke', '@payments'] }, async ({ page }) => { ... });
+test.skip(browserName === 'webkit', 'Feature not supported on Safari');
+test.fixme('known bug JIRA-123', async () => { ... });     <span class="c">// skipped, marked to fix</span>
+test.fail('expected to fail until fix', async () => { ... });
+test.slow();                                               <span class="c">// triples the timeout</span>
+test.only(...)                                             <span class="c">// focus – blocked on CI by forbidOnly</span>
+
+await test.step('Add item to cart', async () => {         <span class="c">// readable steps in report/trace</span>
+  await page.getByRole('button', { name: 'Add to cart' }).click();
+});
+
+test.info().annotations.push({ type: 'issue', description: 'JIRA-456' });
+await test.info().attach('api-response', { body: JSON.stringify(json), contentType: 'application/json' });</pre>
+
+<h3>7.3 Hooks</h3>
+<pre>test.beforeAll(async () => {});   <span class="c">// once per worker per describe block</span>
+test.beforeEach(async ({ page }) => {});
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status !== testInfo.expectedStatus) { /* extra logging */ }
+});
+test.afterAll(async () => {});
+<span class="c">// globalSetup / globalTeardown in config – once for the whole run (e.g. seed DB)</span></pre>
+
+<h3>7.4 Flaky tests – causes and fixes (very common question)</h3>
+<table>
+<tr><th>Root cause</th><th>Fix</th></tr>
+<tr><td>Hard waits / reading values once (<code>textContent()</code> then compare)</td><td>Web-first assertions; <code>waitForResponse</code>; no <code>waitForTimeout</code></td></tr>
+<tr><td>Weak locators (nth-child, generated classes)</td><td>Role/label/test-id locators</td></tr>
+<tr><td>Shared test data between parallel tests</td><td>Unique data per test via factory + API cleanup</td></tr>
+<tr><td>Test order dependency</td><td>Each test sets up its own state; fixtures</td></tr>
+<tr><td>Animations / loaders</td><td>Assert the loader is hidden; <code>reducedMotion: 'reduce'</code>; auto-wait "stable"</td></tr>
+<tr><td>Third-party / slow services</td><td>Mock with <code>page.route</code>; separate contract tests</td></tr>
+<tr><td>Environment instability</td><td>Health-check in global setup; tag env failures separately from product failures</td></tr>
+<tr><td>Time / timezone / dates</td><td><code>timezoneId</code>, <code>page.clock</code></td></tr>
+</table>
+<p><b>Process answer:</b> "Retries (2 on CI) keep the pipeline green but a test that passes on retry is reported as <i>flaky</i> in the report. I track flaky tests weekly, reproduce with <code>--repeat-each=20 --workers=4</code>, open the trace of the failed attempt, fix the root cause, and quarantine with <code>test.fixme</code> + a ticket if it can't be fixed in the sprint. I never just increase timeouts."</p>
+
+<h3>7.5 Debugging toolkit</h3>
+<ul>
+<li><b>Trace Viewer</b> – actions timeline, DOM snapshot before/after each action, network, console, source. Enabled by <code>trace: 'on-first-retry'</code>; open with <code>npx playwright show-trace</code> or trace.playwright.dev.</li>
+<li><b>UI mode</b> (<code>--ui</code>) – watch mode, time travel, locator picker.</li>
+<li><b>Inspector</b> (<code>--debug</code> or <code>await page.pause()</code>) – step through, try locators live.</li>
+<li><b>VS Code extension</b> – run/debug single test, breakpoints, "Pick locator", record at cursor.</li>
+<li>Console &amp; errors: <code>page.on('console', m =&gt; …)</code>, <code>page.on('pageerror', e =&gt; …)</code> – fail tests on uncaught JS errors.</li>
+<li><code>DEBUG=pw:api npx playwright test</code> – verbose API logs.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 class="page">8. CI/CD – GitHub Actions, Jenkins, Docker, reporting</h2>
+
+<h3>8.1 GitHub Actions with sharding</h3>
+<div class="file">.github/workflows/playwright.yml</div>
+<pre>name: Playwright Tests
+on:
+  pull_request:
+  push: { branches: [main] }
+  schedule: [{ cron: '30 1 * * *' }]        # nightly regression
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=blob
+        env:
+          BASE_URL: ${{ vars.QA_URL }}
+          APP_USER: ${{ secrets.APP_USER }}
+          APP_PASS: ${{ secrets.APP_PASS }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: blob-${{ matrix.shard }}, path: blob-report, retention-days: 7 }
+
+  merge-report:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { path: all-blobs, pattern: blob-*, merge-multiple: true }
+      - run: npx playwright merge-reports --reporter html ./all-blobs
+      - uses: actions/upload-artifact@v4
+        with: { name: html-report, path: playwright-report }</pre>
+
+<h3>8.2 Jenkins (declarative pipeline, Docker agent)</h3>
+<div class="file">Jenkinsfile</div>
+<pre>pipeline {
+  agent { docker { image 'mcr.microsoft.com/playwright:v1.57.0-noble' } }  // match package.json version
+  parameters {
+    choice(name: 'ENV', choices: ['qa', 'staging'], description: 'Target environment')
+    string(name: 'TAG', defaultValue: '@smoke', description: 'Tests to run')
+  }
+  environment {
+    CI = 'true'
+    APP_CREDS = credentials('app-test-user')     // gives APP_CREDS_USR / APP_CREDS_PSW
+  }
+  stages {
+    stage('Install') { steps { sh 'npm ci' } }
+    stage('Test') {
+      steps {
+        sh 'APP_USER=$APP_CREDS_USR APP_PASS=$APP_CREDS_PSW ENV=${ENV} npx playwright test --grep "${TAG}"'
+      }
+    }
+  }
+  post {
+    always {
+      junit 'test-results/junit.xml'
+      publishHTML(target: [reportDir: 'playwright-report', reportFiles: 'index.html', reportName: 'Playwright Report'])
+      archiveArtifacts artifacts: 'test-results/**', allowEmptyArchive: true
+    }
+    failure { echo 'Notify team (Slack/Teams/email plugin)' }
+  }
+}</pre>
+<p><b>Your resume link:</b> at Nielsen you cut regression time by 80% with Jenkins parallel execution. Be ready to explain the arithmetic with <i>your real numbers</i>, e.g. "400 tests ran serially in ~10 hours; we split them across N parallel nodes, removed hard waits and moved data setup to APIs, and it came down to ~2 hours."</p>
+
+<h3>8.3 Docker</h3>
+<pre>FROM mcr.microsoft.com/playwright:v1.57.0-noble   # browsers + deps pre-installed
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+CMD ["npx", "playwright", "test"]
+
+# docker build -t pw-tests . &amp;&amp; docker run --rm -e BASE_URL=https://qa.app.com pw-tests</pre>
+
+<h3>8.4 Reporting</h3>
+<ul>
+<li>Built in: <code>list</code>, <code>line</code>, <code>dot</code>, <code>html</code>, <code>json</code>, <code>junit</code>, <code>blob</code>, <code>github</code>.</li>
+<li>Third party: <b>Allure</b> (<code>allure-playwright</code>), ReportPortal, custom reporter (implement <code>onTestEnd</code>) to push results to Jira/Xray, qTest, Slack or a dashboard.</li>
+<li>Quality gates: pipeline fails on any failure in smoke; regression failures are triaged (product bug / script issue / environment) the same day.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 class="page">9. Playwright MCP &amp; AI-assisted test creation</h2>
+<div class="box">This section is your differentiator. Your resume says you tested MCP server integrations (HTTP/SSE and stdio) and used AI agents to automate 110 test cases in 30 days. Expect deep follow-up questions here.</div>
+
+<h3>9.1 What is MCP?</h3>
+<p><b>Model Context Protocol (MCP)</b> is an open protocol (introduced by Anthropic in Nov 2024, now adopted by OpenAI, Google, Microsoft and others) that standardises how AI applications connect to external tools and data. Think of it as "USB-C for AI tools": build a tool server once, and any MCP-capable client (Claude, VS Code GitHub Copilot, Cursor, Claude Code…) can use it.</p>
+<ul>
+<li><b>Host</b> – the AI application (VS Code + Copilot, Claude Desktop, Claude Code).</li>
+<li><b>Client</b> – the connector inside the host, one per server.</li>
+<li><b>Server</b> – exposes capabilities: <b>Tools</b> (functions the model can call, e.g. <code>browser_click</code>), <b>Resources</b> (read-only data, e.g. files), <b>Prompts</b> (reusable templates).</li>
+<li><b>Messages</b> are JSON-RPC 2.0: <code>initialize</code>, <code>tools/list</code>, <code>tools/call</code>, <code>resources/read</code>, notifications.</li>
+<li><b>Transports</b>: <b>stdio</b> (server is a local child process; messages on stdin/stdout) and <b>Streamable HTTP</b> (remote server over HTTP; it replaced the older HTTP+SSE transport, which is deprecated but still seen).</li>
+</ul>
+
+<h3>9.2 What is Playwright MCP?</h3>
+<p><code>@playwright/mcp</code> is Microsoft's official MCP server that lets an LLM drive a real browser through Playwright. Key design point: by default it works from the page's <b>accessibility snapshot</b> (a structured tree of roles, names and element refs), not screenshots. So it is fast, cheap in tokens, deterministic, and does not need a vision model. An optional vision capability uses screenshots and coordinates.</p>
+
+<h4>Setup</h4>
+<pre><span class="c">// Generic MCP client config (Claude Desktop, Cursor …)</span>
+{
+  "mcpServers": {
+    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] }
+  }
+}
+
+<span class="c">// VS Code: .vscode/mcp.json</span>
+{ "servers": { "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] } } }
+
+<span class="c"># Claude Code</span>
+claude mcp add playwright npx @playwright/mcp@latest
+
+<span class="c"># Useful flags</span>
+npx @playwright/mcp@latest --headless --browser chrome --isolated
+npx @playwright/mcp@latest --port 8931            # run as HTTP server for remote clients
+npx @playwright/mcp@latest --storage-state .auth/user.json   # start logged in</pre>
+
+<h4>Tools it exposes (main ones)</h4>
+<table>
+<tr><th>Tool</th><th>Purpose</th></tr>
+<tr><td><code>browser_navigate</code>, <code>browser_navigate_back</code></td><td>Open URL / go back</td></tr>
+<tr><td><code>browser_snapshot</code></td><td>Accessibility snapshot of the page – the model "sees" the page through this</td></tr>
+<tr><td><code>browser_click</code>, <code>browser_type</code>, <code>browser_fill_form</code>, <code>browser_select_option</code>, <code>browser_hover</code>, <code>browser_drag</code>, <code>browser_press_key</code></td><td>Interactions, using element refs from the snapshot</td></tr>
+<tr><td><code>browser_wait_for</code></td><td>Wait for text to appear/disappear or time</td></tr>
+<tr><td><code>browser_take_screenshot</code></td><td>Screenshot (for humans/vision)</td></tr>
+<tr><td><code>browser_network_requests</code>, <code>browser_console_messages</code></td><td>Debug info – network calls, console errors</td></tr>
+<tr><td><code>browser_evaluate</code></td><td>Run JavaScript on the page</td></tr>
+<tr><td><code>browser_file_upload</code>, <code>browser_handle_dialog</code>, <code>browser_tabs</code></td><td>Upload, dialogs, tab management</td></tr>
+</table>
+
+<h3>9.3 How AI-assisted test creation works (explain your 110-tests-in-30-days story)</h3>
+<ol>
+<li>Give the agent the manual test case / user story and the framework conventions (page objects, fixtures, naming, locator rules) – e.g. in a <code>copilot-instructions.md</code> / <code>CLAUDE.md</code> file.</li>
+<li>The agent uses Playwright MCP to <b>explore the live app</b>: navigate, take snapshots, find real roles/labels.</li>
+<li>It <b>generates</b> the page object methods and the spec in your framework style.</li>
+<li>It <b>runs</b> the test, reads failures (error + trace), and fixes locators or waits.</li>
+<li>A human (you) <b>reviews</b>: assertions are meaningful, no hard waits, data is independent, the test really checks the requirement. Then commit via PR.</li>
+</ol>
+<div class="box say">"I used AI agents with Playwright MCP mainly for the repetitive part – exploring screens, generating page objects and first drafts of specs that follow our framework rules. My time went into designing the scenarios, reviewing the generated assertions and fixing edge cases. That's how I automated 110 test cases in 30 days. The key lesson: the agent is only as good as the context you give it – a clear instructions file with our locator strategy and fixture conventions improved first-pass quality a lot, and code review stayed mandatory."</div>
+
+<h3>9.4 Playwright Test Agents (v1.56+)</h3>
+<p>Playwright ships three agent definitions, generated with <code>npx playwright init-agents --loop=vscode</code> (also <code>--loop=claude</code>, <code>--loop=opencode</code>):</p>
+<table>
+<tr><th>Agent</th><th>Input → Output</th></tr>
+<tr><td><b>Planner</b></td><td>Explores the app (via MCP) and writes a Markdown test plan with scenarios and steps (in <code>specs/</code>).</td></tr>
+<tr><td><b>Generator</b></td><td>Turns the plan into Playwright test files, verifying selectors and assertions live while it writes.</td></tr>
+<tr><td><b>Healer</b></td><td>Runs failing tests, inspects the UI, and patches broken locators/waits – or marks the test skipped if it believes the feature itself is broken.</td></tr>
+</table>
+<p>A <code>seed.spec.ts</code> sets up the environment (login, fixtures) that the agents start from.</p>
+
+<h3>9.5 Testing an MCP server itself (from your resume)</h3>
+<ul>
+<li><b>Handshake</b>: <code>initialize</code> returns protocol version and capabilities; client and server negotiate version.</li>
+<li><b>Discovery</b>: <code>tools/list</code> returns every tool with name, description and a valid JSON input schema; descriptions are clear enough for a model to choose correctly.</li>
+<li><b>Execution</b>: <code>tools/call</code> with valid args → correct result; invalid/missing args → proper error (<code>isError: true</code> or JSON-RPC error), no crash.</li>
+<li><b>Transports</b>: same behaviour over stdio and HTTP (SSE / Streamable HTTP); reconnect after network drop; timeouts; large payloads; concurrent calls.</li>
+<li><b>Security</b>: authentication (OAuth/token) on remote servers, permission boundaries (read-only mode must not write – like the "file writes in Plan mode" defect you found), prompt-injection via tool results, path traversal on file tools, secrets not leaked in logs.</li>
+<li><b>Model behaviour</b>: does the model pick the right tool, pass correct parameters, avoid unnecessary calls; consistent across models (your "inconsistent tool use across models" finding).</li>
+<li><b>Tools</b>: MCP Inspector (<code>npx @modelcontextprotocol/inspector</code>) for manual calls; automated tests with the MCP SDK client; Promptfoo/DeepEval for tool-call evaluation.</li>
+</ul>
+
+<h3>9.6 MCP interview Q&amp;A</h3>
+<div class="qa"><div class="q">What is the difference between Playwright MCP and writing Playwright tests?</div>
+<div class="a">Playwright tests are deterministic code that runs in CI. Playwright MCP lets an AI agent control a browser interactively – used to explore, generate, debug and heal tests, or for agentic tasks. The output we keep is still normal Playwright code that runs without AI in the pipeline.</div></div>
+<div class="qa"><div class="q">Why does Playwright MCP use accessibility snapshots instead of screenshots?</div>
+<div class="a">The snapshot is structured text with roles, names and refs, so the model can act precisely without guessing pixel coordinates. It is faster, uses fewer tokens, needs no vision model, and it naturally pushes the generated code toward role-based locators, which are the most stable ones.</div></div>
+<div class="qa"><div class="q">What are the risks of AI-generated tests?</div>
+<div class="a">Weak or missing assertions (test "passes" but verifies nothing), assertions copied from current behaviour even when it is a bug, hard-coded data, brittle locators, hallucinated steps, and secrets in prompts. Mitigation: instructions file with conventions, mandatory code review, run generated tests multiple times, mutation-style check (break the feature and confirm the test fails), and never give the agent production credentials.</div></div>
+<div class="qa"><div class="q">stdio vs HTTP transport – when to use which?</div>
+<div class="a">stdio for local servers launched by the client (single user, simple, no network auth). Streamable HTTP for remote, shared servers – needs authentication, TLS, rate limits; supports multiple clients and streaming responses. SSE was the older HTTP transport and is deprecated in newer spec versions.</div></div>
+<div class="qa"><div class="q">How would you run Playwright MCP in CI or a container?</div>
+<div class="a">Headless mode (<code>--headless</code>), isolated profile (<code>--isolated</code>), start as HTTP server with <code>--port</code> if the agent runs elsewhere, provide auth via <code>--storage-state</code>, and restrict allowed origins so the agent can't browse anywhere.</div></div>
+<div class="qa"><div class="q">How would you test an AI agent that writes Playwright tests?</div>
+<div class="a">Build an eval set of user stories with expected scenarios. Score outputs on: does the code compile and pass, does it fail when the feature is broken, locator quality (role/label vs CSS), coverage of positive/negative cases, adherence to framework conventions. Use deterministic checks (tsc, eslint, test run) plus an LLM-as-judge rubric in Promptfoo/DeepEval, and compare models/versions against a baseline – exactly the release-eval approach I built.</div></div>

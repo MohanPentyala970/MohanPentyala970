@@ -1,0 +1,267 @@
+
+<!-- ============================================================ -->
+<h2 class="page">4. Framework design – structure + full code</h2>
+<p>"<b>Explain your framework</b>" is asked in almost every interview. Draw this structure (or describe it), then explain the layers. Keep the answer to about 90 seconds.</p>
+
+<h3>4.1 Folder structure</h3>
+<pre>playwright-framework/
+├── playwright.config.ts        <span class="c"># projects, reporters, retries, baseURL, trace</span>
+├── package.json  tsconfig.json  .eslintrc  .prettierrc
+├── .env.example                <span class="c"># BASE_URL, API_URL, credentials come from CI secrets</span>
+├── src/
+│   ├── pages/                  <span class="c"># Page Objects – one class per page</span>
+│   │   ├── BasePage.ts
+│   │   ├── LoginPage.ts
+│   │   ├── DashboardPage.ts
+│   │   └── components/Header.ts   <span class="c"># reusable UI parts (header, modal, grid)</span>
+│   ├── api/                    <span class="c"># API clients for setup/cleanup &amp; API tests</span>
+│   │   ├── ApiClient.ts
+│   │   └── UserApi.ts
+│   ├── fixtures/
+│   │   └── test.ts             <span class="c"># extends Playwright test with page objects &amp; data</span>
+│   ├── data/
+│   │   ├── users.ts            <span class="c"># static test data per environment</span>
+│   │   └── factory.ts          <span class="c"># random unique data (faker)</span>
+│   └── utils/                  <span class="c"># env loader, date helpers, logger</span>
+├── tests/
+│   ├── auth.setup.ts           <span class="c"># logs in once, saves storageState</span>
+│   ├── ui/login.spec.ts
+│   ├── ui/orders.spec.ts
+│   ├── api/users.api.spec.ts
+│   └── e2e/checkout.e2e.spec.ts
+├── .auth/                      <span class="c"># saved sessions (git-ignored)</span>
+├── .github/workflows/playwright.yml   <span class="c"># or Jenkinsfile</span>
+└── playwright-report/  test-results/  <span class="c"># outputs (git-ignored)</span></pre>
+
+<h3>4.2 The 90-second "explain your framework" answer</h3>
+<div class="box say">"It's a Playwright + TypeScript framework built on the Page Object Model with Playwright fixtures.
+<b>Layer 1 – configuration:</b> <code>playwright.config.ts</code> holds projects for Chromium, Firefox and WebKit, a setup project for authentication, retries on CI, trace on first retry, screenshots and video on failure, and the base URL read from environment variables so the same suite runs on QA, staging or prod-like.
+<b>Layer 2 – page objects:</b> one class per page with locators as readonly properties and business methods like <code>login()</code> or <code>addToCart()</code>. Assertions mostly stay in tests; page objects expose locators so tests can assert.
+<b>Layer 3 – fixtures:</b> I extend the base <code>test</code> so every test receives ready page objects and an API client, which removes all the <code>new LoginPage(page)</code> boilerplate.
+<b>Layer 4 – API layer:</b> test data is created and cleaned through APIs, not through the UI, which keeps UI tests short and stable.
+<b>Layer 5 – test data:</b> static data per environment plus a factory that generates unique data so parallel tests never collide.
+<b>Authentication</b> runs once in a setup project and saves <code>storageState</code>, so tests start already logged in.
+<b>Tests</b> are tagged <code>@smoke</code>, <code>@regression</code>, run fully parallel, and in CI they run in GitHub Actions/Jenkins in the Playwright Docker image with sharding. Reports are HTML plus JUnit for the pipeline, and traces for every failure."</div>
+
+<h3>4.3 playwright.config.ts</h3>
+<pre>import { defineConfig, devices } from '@playwright/test';
+import dotenv from 'dotenv';
+dotenv.config({ path: `.env.${process.env.ENV ?? 'qa'}` });   <span class="c">// ENV=staging npx playwright test</span>
+
+export default defineConfig({
+  testDir: './tests',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,            <span class="c">// fail CI if someone left test.only</span>
+  retries: process.env.CI ? 2 : 0,
+  workers: process.env.CI ? 4 : undefined,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  reporter: [
+    ['list'],
+    ['html', { open: 'never' }],
+    ['junit', { outputFile: 'test-results/junit.xml' }],
+  ],
+  use: {
+    baseURL: process.env.BASE_URL,
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
+    actionTimeout: 15_000,
+    testIdAttribute: 'data-testid',
+  },
+  projects: [
+    { name: 'setup', testMatch: /.*\.setup\.ts/ },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], storageState: '.auth/user.json' },
+      dependencies: ['setup'],
+    },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'], storageState: '.auth/user.json' },
+      dependencies: ['setup'],
+    },
+    {
+      name: 'mobile-chrome',
+      use: { ...devices['Pixel 7'], storageState: '.auth/user.json' },
+      dependencies: ['setup'],
+    },
+    {
+      name: 'logged-out',                    <span class="c">// login tests must NOT reuse a session</span>
+      testMatch: /login\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], storageState: { cookies: [], origins: [] } },
+    },
+  ],
+});</pre>
+
+<h3>4.4 BasePage and Page Objects</h3>
+<div class="file">src/pages/BasePage.ts</div>
+<pre>import { Page, Locator, expect } from '@playwright/test';
+
+export abstract class BasePage {
+  constructor(protected readonly page: Page) {}
+
+  abstract readonly path: string;                 <span class="c">// every page declares its URL</span>
+
+  async open(): Promise&lt;void> {
+    await this.page.goto(this.path);
+  }
+
+  async expectLoaded(heading: string): Promise&lt;void> {
+    await expect(this.page.getByRole('heading', { name: heading })).toBeVisible();
+  }
+
+  toast(): Locator {
+    return this.page.getByRole('status');
+  }
+}</pre>
+
+<div class="file">src/pages/LoginPage.ts</div>
+<pre>import { Page, Locator } from '@playwright/test';
+import { BasePage } from './BasePage';
+
+export class LoginPage extends BasePage {
+  readonly path = '/login';
+  readonly email: Locator;
+  readonly password: Locator;
+  readonly rememberMe: Locator;
+  readonly signIn: Locator;
+  readonly error: Locator;
+  readonly forgotPassword: Locator;
+
+  constructor(page: Page) {
+    super(page);
+    this.email = page.getByLabel('Email');
+    this.password = page.getByLabel('Password');
+    this.rememberMe = page.getByRole('checkbox', { name: 'Remember me' });
+    this.signIn = page.getByRole('button', { name: 'Sign in' });
+    this.error = page.getByRole('alert');
+    this.forgotPassword = page.getByRole('link', { name: 'Forgot password?' });
+  }
+
+  async login(email: string, password: string, remember = false): Promise&lt;void> {
+    await this.email.fill(email);
+    await this.password.fill(password);
+    if (remember) await this.rememberMe.check();
+    await this.signIn.click();
+  }
+}</pre>
+
+<div class="file">src/pages/DashboardPage.ts</div>
+<pre>import { Page, Locator } from '@playwright/test';
+import { BasePage } from './BasePage';
+
+export class DashboardPage extends BasePage {
+  readonly path = '/dashboard';
+  readonly welcome: Locator;
+  readonly userMenu: Locator;
+
+  constructor(page: Page) {
+    super(page);
+    this.welcome = page.getByTestId('welcome-message');
+    this.userMenu = page.getByRole('button', { name: 'Account' });
+  }
+
+  async logout(): Promise&lt;void> {
+    await this.userMenu.click();
+    await this.page.getByRole('menuitem', { name: 'Log out' }).click();
+  }
+}</pre>
+
+<div class="box"><b>Design decisions to mention:</b> (1) Locators are defined once in the constructor – a UI change is fixed in one place. (2) Methods describe <i>business actions</i>, not clicks. (3) Page objects do not hold assertions except "page loaded" checks – tests stay readable and the page object stays reusable for positive and negative tests. (4) Composition over deep inheritance: shared widgets (header, date picker, grid) are component classes.</div>
+
+<h3>4.5 Custom fixtures – the heart of a Playwright framework</h3>
+<div class="file">src/fixtures/test.ts</div>
+<pre>import { test as base, expect } from '@playwright/test';
+import { LoginPage } from '../pages/LoginPage';
+import { DashboardPage } from '../pages/DashboardPage';
+import { UserApi } from '../api/UserApi';
+import { newUser, User } from '../data/factory';
+
+type Fixtures = {
+  loginPage: LoginPage;
+  dashboardPage: DashboardPage;
+  userApi: UserApi;
+  tempUser: User;              <span class="c">// a fresh user, created and deleted per test</span>
+};
+
+export const test = base.extend&lt;Fixtures>({
+  loginPage: async ({ page }, use) => {
+    await use(new LoginPage(page));
+  },
+  dashboardPage: async ({ page }, use) => {
+    await use(new DashboardPage(page));
+  },
+  userApi: async ({ request }, use) => {
+    await use(new UserApi(request));
+  },
+  tempUser: async ({ userApi }, use) => {
+    const user = newUser();
+    await userApi.create(user);        <span class="c">// setup  (runs before the test)</span>
+    await use(user);                   <span class="c">// ---- the test runs here ----</span>
+    await userApi.delete(user.email);  <span class="c">// teardown (runs even if test fails)</span>
+  },
+});
+
+export { expect };</pre>
+<p><b>Why fixtures beat beforeEach/afterEach:</b> they are created only when a test asks for them (lazy), setup and teardown sit together, they compose (a fixture can use other fixtures), and they can be scoped to <code>'test'</code> or <code>'worker'</code>. Worker-scoped example: one DB connection per worker – <code>dbConn: [async ({}, use) => {...}, { scope: 'worker' }]</code>.</p>
+
+<h3>4.6 Authentication once – storageState</h3>
+<div class="file">tests/auth.setup.ts</div>
+<pre>import { test as setup, expect } from '@playwright/test';
+
+const authFile = '.auth/user.json';
+
+setup('authenticate', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(process.env.APP_USER!);
+  await page.getByLabel('Password').fill(process.env.APP_PASS!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/dashboard/);
+  await page.context().storageState({ path: authFile });   <span class="c">// cookies + localStorage</span>
+});</pre>
+<p>Faster still: log in through the API (<code>request.post('/api/login')</code>) and save <code>request.storageState()</code>. For different roles (admin, viewer) create one file per role and use <code>test.use({ storageState: '.auth/admin.json' })</code>.</p>
+
+<h3>4.7 API layer</h3>
+<div class="file">src/api/UserApi.ts</div>
+<pre>import { APIRequestContext, expect } from '@playwright/test';
+import { User } from '../data/factory';
+
+export class UserApi {
+  constructor(private readonly request: APIRequestContext) {}
+
+  async create(user: User): Promise&lt;string> {
+    const res = await this.request.post(`${process.env.API_URL}/users`, { data: user });
+    expect(res.status(), await res.text()).toBe(201);
+    return (await res.json()).id;
+  }
+
+  async delete(email: string): Promise&lt;void> {
+    const res = await this.request.delete(`${process.env.API_URL}/users/${encodeURIComponent(email)}`);
+    expect([200, 204, 404]).toContain(res.status());   <span class="c">// idempotent cleanup</span>
+  }
+}</pre>
+
+<h3>4.8 Test data factory</h3>
+<div class="file">src/data/factory.ts</div>
+<pre>import { faker } from '@faker-js/faker';
+
+export interface User {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+  role: 'admin' | 'user';
+}
+
+export function newUser(overrides: Partial&lt;User> = {}): User {
+  return {
+    firstName: faker.person.firstName(),
+    lastName: faker.person.lastName(),
+    email: `qa.${Date.now()}.${faker.string.alphanumeric(5)}@test.example`,  <span class="c">// unique per worker</span>
+    password: 'Test@12345',
+    role: 'user',
+    ...overrides,
+  };
+}</pre>
+<p>Never hard-code secrets in the repo: real credentials come from <code>process.env</code>, filled by CI secrets (GitHub Secrets / Jenkins credentials).</p>
