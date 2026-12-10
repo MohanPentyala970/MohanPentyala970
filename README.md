@@ -3,6 +3,7 @@
 One-click Chrome extension to save job posts from Naukri, LinkedIn and career portals into a simple local dashboard
 (Home · Applications · Resumes · Prep).
 
+- One-step setup (Windows): `powershell -ExecutionPolicy Bypass -File .\setup.ps1`
 - Install: see `docs/INSTALL.txt` (chrome://extensions → Developer mode → Load unpacked → `extension/`)
 - Tests: `python tests/run_tests.py`
 - Project context for Claude Code: `CLAUDE.md`
