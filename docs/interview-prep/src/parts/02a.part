@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>GenAI, LLM, RAG, Agentic AI &amp; MCP for QE – Interview Prep</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.layers { margin: 10px auto; width: 92%; break-inside: avoid; }
+.layer { border: 2px solid #0f766e; border-radius: 10px; padding: 6px 10px 8px; background: rgba(15,118,110,.05); }
+.layer > b { color: #0f766e; }
+.layer .layer { margin-top: 6px; }
+.flow.wrap { flex-wrap: wrap; }
+.flow.v { flex-direction: column; gap: 2px; }
+.flow.v .node { width: 92%; text-align: left; font-weight: normal; }
+.flow.v .node b { color: #0f3d38; }
+.flow.v .arrow { font-size: 12pt; }
+</style></head><body>
+
+<h1>GenAI · LLM · RAG · Agentic AI · MCP</h1>
+<div class="subtitle">Interview preparation for an <b>AI Quality Engineer</b> – the theory a QE must know, how to test it, and how to talk about your own work · tuned to Mohan's resume</div>
+
+<div class="box"><b>How to use this book.</b> You are interviewing as an <b>AI QE</b>, not as a GenAI developer. Interviewers expect you to (1) explain the concepts clearly in your own words, (2) know <i>what happens behind the scenes</i> well enough to find defects, and (3) show <b>how you test and evaluate</b> AI systems. Part A is theory – read it like a story. Part B is "how to test it" with code. Part C is scenario test cases. Part D is interview Q&amp;A and your resume stories.</div>
+
+<h3>Contents</h3>
+<p><b>Part A – Theory</b></p>
+<ul class="toc">
+<li>A.1 AI → ML → Deep Learning → GenAI → LLM · A.2 What is an LLM and how it is built · A.3 Key terms (tokens, context, temperature…)</li>
+<li>A.4 <b>What happens when you send a prompt</b> – step by step · A.5 Why LLMs hallucinate and are non-deterministic</li>
+<li>A.6 Prompt engineering basics · A.7 RAG · A.8 Agentic AI &amp; tool calling · A.9 MCP · A.10 Guardrails &amp; safety</li>
+<li>A.11 Voice agents · A.12 Prompt caching · A.13 Observability (Langfuse) &amp; LLMOps</li>
+</ul>
+<p><b>Part B – Testing GenAI (the QE part)</b></p>
+<ul class="toc">
+<li>B.1 How AI testing differs · B.2 What to test (quality dimensions) · B.3 Evaluation methods &amp; LLM-as-judge</li>
+<li>B.4 Testing RAG · B.5 Testing agents · B.6 Eval framework structure + Promptfoo + DeepEval code · B.7 Model benchmarking</li>
+<li>B.8 Safety / red-team testing · B.9 Performance testing of LLM APIs · B.10 Testing prompt caching &amp; MCP</li>
+</ul>
+<p><b>Part C – Scenario test cases</b> (chatbot, RAG bot, coding agent Plan mode, test-generation agent, MCP tool, voice agent)</p>
+<p><b>Part D – Interview Q&amp;A (30 questions), your resume stories (STAR), revision sheet</b></p>
+
+<!-- ============================================================ -->
+<h2 class="page">Part A – Theory</h2>
+
+<h3>A.1 Where GenAI and LLMs fit</h3>
+<div class="layers">
+ <div class="layer"><b>Artificial Intelligence (AI)</b> – machines doing tasks that need human-like intelligence (rules, search, ML…)
+  <div class="layer"><b>Machine Learning (ML)</b> – learns patterns from data instead of hand-written rules (spam filter, fraud detection)
+   <div class="layer"><b>Deep Learning</b> – ML with large neural networks (image recognition, speech)
+    <div class="layer"><b>Generative AI (GenAI)</b> – <i>creates</i> new content: text, code, images, audio, video
+     <div class="layer"><b>Large Language Models (LLMs)</b> – GenAI for language and code: GPT, Claude, Gemini, Llama, Mistral…</div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div>
+<ul>
+<li><b>Traditional AI/ML</b> <i>predicts or classifies</i> ("is this transaction fraud – yes/no?").</li>
+<li><b>GenAI</b> <i>generates</i> something new ("write a reply to this customer", "generate test cases for this story").</li>
+<li><b>Agentic AI</b> goes one step further: the model <i>decides and acts</i> – it plans steps, calls tools, reads results and continues until the task is done.</li>
+</ul>
+<div class="box say">"GenAI is AI that generates new content. An LLM is the GenAI model for text and code – it predicts the next token based on patterns learned from huge amounts of text. RAG gives the LLM the right facts at question time from our own documents. An agent is an LLM in a loop that can use tools to finish a task. And MCP is the standard way to plug tools and data into those agents. My job as an AI QE is to prove that all of these behave correctly, safely and consistently – before every release."</div>
+
+<h3>A.2 What is an LLM and how is it built?</h3>
+<ul>
+<li>An LLM is a very large <b>neural network</b> (billions of <b>parameters</b> = learned weights) based on the <b>Transformer</b> architecture (Google, 2017, paper "Attention Is All You Need").</li>
+<li>Its basic job is simple: <b>given the text so far, predict the next token</b>. Repeat that thousands of times and you get paragraphs, code or JSON.</li>
+<li><b>Attention</b> is the key idea: while predicting, the model looks at every earlier token and decides which ones matter most (e.g. in "The tester fixed the bug because <u>it</u> was critical", attention links "it" to "bug").</li>
+</ul>
+<h4>The 3 training stages (know these by name)</h4>
+<table>
+<tr><th>Stage</th><th>What happens</th><th>Result</th></tr>
+<tr><td>1. Pre-training</td><td>Learns from trillions of tokens of internet text, books, code – predicting the next token. Very expensive (weeks on thousands of GPUs).</td><td><b>Base model</b> – knows language and facts, but just "continues text".</td></tr>
+<tr><td>2. Fine-tuning / instruction tuning (SFT)</td><td>Trained on curated question → good answer examples.</td><td>Follows instructions, acts like an assistant.</td></tr>
+<tr><td>3. Alignment (RLHF / RLAIF, constitutional methods)</td><td>Humans or AI rank answers; the model learns to prefer helpful, honest, harmless ones.</td><td>Safer, more helpful <b>chat model</b> with refusals.</td></tr>
+</table>
+<ul>
+<li><b>Knowledge cutoff</b>: the model only knows data up to its training date. Anything newer must come from the prompt, RAG or tools.</li>
+<li><b>Closed models</b> (GPT, Claude, Gemini) are used via API; <b>open-weight models</b> (Llama, Mistral, Qwen, DeepSeek) can be self-hosted.</li>
+<li><b>Reasoning models</b> "think" step by step internally before answering – better at complex tasks, slower and more tokens.</li>
+<li><b>Multimodal</b> models accept or produce images, audio, video as well as text.</li>
+<li><b>SLM</b> (small language model) – smaller, cheaper, faster models for simple tasks or on-device use.</li>
+</ul>
+
+<h3>A.3 Key terms every AI QE must know</h3>
+<table>
+<tr><th>Term</th><th>Simple meaning</th><th>Why a tester cares</th></tr>
+<tr><td><b>Token</b></td><td>A piece of text the model reads/writes – a word, part of a word or symbol. ≈ 4 characters / ¾ of an English word.</td><td>Cost, limits and latency are all in tokens.</td></tr>
+<tr><td><b>Tokenization</b></td><td>Splitting text into tokens ("testing" → "test" + "ing").</td><td>Odd behaviour with rare words, other languages, numbers.</td></tr>
+<tr><td><b>Context window</b></td><td>Max tokens the model can see at once: system prompt + history + documents + answer.</td><td>Test long inputs, long chats – what gets cut off or forgotten?</td></tr>
+<tr><td><b>Prompt</b></td><td>The input. Usually <b>system prompt</b> (rules/persona), <b>user</b> messages, <b>assistant</b> history.</td><td>A prompt change is a code change – needs regression tests.</td></tr>
+<tr><td><b>Temperature</b></td><td>Randomness of token choice. 0 = most likely token (focused), ~1 = creative/varied.</td><td>Higher = more variation between runs; test with production settings.</td></tr>
+<tr><td><b>Top-p / top-k</b></td><td>Limits which tokens can be picked (top-p 0.9 = only tokens in the top 90% probability).</td><td>Same as above.</td></tr>
+<tr><td><b>Max tokens</b></td><td>Cap on output length.</td><td>Truncated JSON / cut answers.</td></tr>
+<tr><td><b>Stop sequence / stop reason</b></td><td>Why generation ended: natural end, max tokens, stop sequence, tool call.</td><td>Assert on it – "max_tokens" often means a broken answer.</td></tr>
+<tr><td><b>Embedding</b></td><td>A list of numbers (vector) representing meaning; similar meaning → close vectors.</td><td>Basis of RAG search and semantic-similarity assertions.</td></tr>
+<tr><td><b>Hallucination</b></td><td>Confident but false or made-up output (fake API, wrong fact, invented field).</td><td>The #1 defect type in GenAI.</td></tr>
+<tr><td><b>Grounding</b></td><td>Answer is based only on given sources/context.</td><td>Measured as faithfulness.</td></tr>
+<tr><td><b>Inference</b></td><td>Running the trained model to get an answer (vs training).</td><td>What we test and load-test.</td></tr>
+<tr><td><b>Latency, TTFT, tokens/sec</b></td><td>Total time; Time To First Token; generation speed.</td><td>Performance SLAs.</td></tr>
+<tr><td><b>Streaming</b></td><td>Answer sent token by token as it's generated (usually Server-Sent Events).</td><td>Test partial rendering, cancel, network drops.</td></tr>
+<tr><td><b>Zero-shot / few-shot</b></td><td>No examples vs a few examples in the prompt.</td><td>Prompt-design variants to evaluate.</td></tr>
+<tr><td><b>Fine-tuning</b></td><td>Further training a model on your own examples.</td><td>New model version → full eval suite.</td></tr>
+<tr><td><b>Guardrails</b></td><td>Checks/filters around the model for safety, PII, topic, format.</td><td>Must be tested both ways: blocks bad, allows good.</td></tr>
+<tr><td><b>Structured output</b></td><td>Forcing the answer into JSON matching a schema.</td><td>Schema validation assertions.</td></tr>
+</table>
