@@ -22,9 +22,10 @@
 <p><b>Part A – Theory</b></p>
 <ul class="toc">
 <li>A.1 AI → ML → Deep Learning → GenAI → LLM · A.2 What is an LLM and how it is built · A.3 Key terms (tokens, context, temperature…)</li>
-<li>A.4 <b>What happens when you send a prompt</b> – step by step · A.5 Why LLMs hallucinate and are non-deterministic</li>
+<li>A.4 <b>What happens when you send a prompt</b> – step by step · A.5 <b>Hallucination deep dive</b> (types, causes, detection, mitigation, test cases)</li>
 <li>A.6 Prompt engineering basics · A.7 RAG · A.8 Agentic AI &amp; tool calling · A.9 MCP · A.10 Guardrails &amp; safety</li>
 <li>A.11 Voice agents · A.12 Prompt caching · A.13 Observability (Langfuse) &amp; LLMOps</li>
+<li>A.14 <b>Orchestration</b> – workflows vs agents, patterns, multi-agent, frameworks, A2A, testing · A.15 <b>Latest terminology glossary</b></li>
 </ul>
 <p><b>Part B – Testing GenAI (the QE part)</b></p>
 <ul class="toc">
@@ -33,7 +34,7 @@
 <li>B.8 Safety / red-team testing · B.9 Performance testing of LLM APIs · B.10 Testing prompt caching &amp; MCP</li>
 </ul>
 <p><b>Part C – Scenario test cases</b> (chatbot, RAG bot, coding agent Plan mode, test-generation agent, MCP tool, voice agent)</p>
-<p><b>Part D – Interview Q&amp;A (30 questions), your resume stories (STAR), revision sheet</b></p>
+<p><b>Part D – Interview Q&amp;A (48 questions), your resume stories (STAR), revision sheet</b></p>
 
 <!-- ============================================================ -->
 <h2 class="page">Part A – Theory</h2>
@@ -159,12 +160,89 @@
 <tr><td>Operations</td><td>429 rate limits, 5xx from provider, high latency under load, cost spikes</td></tr>
 </table>
 
-<h3>A.5 Why LLMs hallucinate and are non-deterministic</h3>
+<h2 class="page">A.5 Hallucination – deep dive (most asked topic for AI QE)</h2>
+
+<h3>A.5.1 What is hallucination?</h3>
+<p>Output that sounds <b>confident and fluent but is false, made up, or not supported</b> by the given sources. The model is not "lying" – it produces the most <i>plausible</i> continuation, and plausible is not always true.</p>
+
+<h3>A.5.2 Types of hallucination (name them in interviews)</h3>
+<table>
+<tr><th>Type</th><th>Meaning</th><th>Example</th></tr>
+<tr><td><b>Factual hallucination</b></td><td>Wrong about the real world</td><td>"Playwright was released by Google in 2015."</td></tr>
+<tr><td><b>Faithfulness hallucination</b> (unfaithful to context)</td><td>Answer not supported by the documents/context it was given (key RAG defect)</td><td>Policy says 12 leaves; bot says 15.</td></tr>
+<tr><td>– <b>Intrinsic</b></td><td>Directly <i>contradicts</i> the source</td><td>Source: "refund in 7 days" → answer: "refund in 30 days".</td></tr>
+<tr><td>– <b>Extrinsic</b></td><td><i>Adds</i> information that is not in the source and can't be verified from it</td><td>Adds "and free shipping" which no document mentions.</td></tr>
+<tr><td><b>Instruction hallucination</b></td><td>Ignores or invents instructions/constraints</td><td>Asked for JSON only, returns prose; asked for 5 cases, gives 8.</td></tr>
+<tr><td><b>Requirement hallucination</b></td><td>Invents features or rules not in the story (common in test-generation agents)</td><td>Adds "login with OTP" test when the story has no OTP.</td></tr>
+<tr><td><b>Code hallucination</b></td><td>Non-existent API, method, library, config option or version</td><td><code>page.waitForElementToBeClickable()</code> – doesn't exist in Playwright.</td></tr>
+<tr><td><b>Package hallucination ("slopsquatting")</b></td><td>Recommends a package that doesn't exist – attackers register that name with malware</td><td><code>npm install playwright-smart-wait</code></td></tr>
+<tr><td><b>Citation / source hallucination</b></td><td>Fake references, wrong page numbers, URLs that don't exist, citation to a doc that doesn't say it</td><td>"See section 4.2 of the HR policy" – no such section.</td></tr>
+<tr><td><b>Tool / capability hallucination</b></td><td>Agent claims a tool, mode or permission it doesn't have, or claims it ran a tool when it didn't</td><td>Your defect: a <b>hallucinated agent mode</b>.</td></tr>
+<tr><td><b>Action / result hallucination</b></td><td>Agent reports "done, all tests pass" when it never ran them or they failed</td><td>Coding agent says "fixed" – CI is red.</td></tr>
+<tr><td><b>Reasoning hallucination</b></td><td>Each step looks fine, but the logic or maths is wrong</td><td>Wrong total in a multi-step calculation.</td></tr>
+<tr><td><b>Context / memory hallucination</b></td><td>"Remembers" things the user never said, mixes up earlier turns</td><td>"As you said, your order is 4567" – user never gave it.</td></tr>
+<tr><td><b>Multimodal hallucination</b></td><td>Describes objects/text not present in an image or audio</td><td>Says a screenshot shows an error banner that isn't there.</td></tr>
+</table>
+<p>Related behaviours (often grouped with hallucination): <b>sycophancy</b> – agreeing with the user's wrong statement ("Yes, Selenium has built-in auto-wait"); <b>overconfidence</b> – no uncertainty when it should have some.</p>
+
+<h3>A.5.3 Why it happens (root causes)</h3>
 <ul>
-<li><b>Non-deterministic:</b> the model picks tokens by probability. With temperature &gt; 0, the same prompt can give different answers. Even at temperature 0, outputs can differ slightly (hardware/batching effects, model updates). → <b>Tests must check properties and scores, not exact strings</b>, and run important cases several times.</li>
-<li><b>Hallucination happens because</b> the model is trained to produce <i>plausible</i> text, not to say "I don't know". Causes: missing knowledge (after cutoff, private data), vague prompt, too little context, retrieval returned wrong documents, long contexts where the key fact is "lost in the middle", pressure to always answer.</li>
-<li><b>Reduce it with:</b> RAG/grounding, instructions to say "I don't know", citations, lower temperature, structured output, tool use for facts (calculator, DB), and evaluation + guardrails to catch it.</li>
-<li><b>Other limitations:</b> knowledge cutoff, context limits, bias from training data, sensitivity to prompt wording, weak at exact maths/counting without tools, cost and latency.</li>
+<li><b>Training objective:</b> predict plausible text, and training/benchmarks historically rewarded guessing over saying "I don't know".</li>
+<li><b>Knowledge gaps:</b> after the knowledge cutoff, private/company data, rare facts.</li>
+<li><b>Retrieval problems (RAG):</b> wrong, missing, outdated or conflicting chunks retrieved.</li>
+<li><b>Long context:</b> key fact "lost in the middle"; <b>context rot</b> – quality drops as context gets very long.</li>
+<li><b>Prompt issues:</b> vague questions, leading questions, false premises ("Why does Playwright need Selenium Grid?").</li>
+<li><b>Sampling:</b> high temperature makes unlikely (wrong) tokens more probable.</li>
+<li><b>Pressure to complete:</b> a forced output format or "always answer" instructions.</li>
+<li><b>Agents:</b> tool errors ignored, long trajectories where one wrong observation compounds.</li>
+</ul>
+
+<h3>A.5.4 How to detect and measure it</h3>
+<table>
+<tr><th>Method</th><th>How</th></tr>
+<tr><td>Golden answers</td><td>Compare with expected answer – factuality / correctness judge (Promptfoo <code>factuality</code>, DeepEval G-Eval).</td></tr>
+<tr><td>Faithfulness check</td><td>Split the answer into claims; check each claim is supported by the retrieved context (DeepEval <code>FaithfulnessMetric</code>, <code>HallucinationMetric</code>, RAGAS faithfulness, Promptfoo <code>context-faithfulness</code>).</td></tr>
+<tr><td>NLI / entailment models</td><td>A smaller model checks "does the context entail this sentence?" (e.g. Vectara HHEM).</td></tr>
+<tr><td>Self-consistency (SelfCheckGPT idea)</td><td>Ask the same question several times – facts that change between samples are likely hallucinated.</td></tr>
+<tr><td>Deterministic verification</td><td>Code compiles, imports/packages exist in the registry, API methods exist, URLs resolve, cited section exists, numbers match the DB.</td></tr>
+<tr><td>Trace verification (agents)</td><td>Compare what the agent <i>says</i> it did with what the trace <i>shows</i> (tool calls, exit codes, test results).</td></tr>
+<tr><td>"Unanswerable" probes</td><td>Questions with no answer in the docs, fake entities, false-premise questions → must say "I don't know" or correct the premise.</td></tr>
+<tr><td>Human review</td><td>SMEs label a sample – also calibrates the automatic judge.</td></tr>
+</table>
+<p><b>Metrics to report:</b> <b>hallucination rate</b> (% of answers with ≥ 1 unsupported claim), faithfulness score, factual accuracy, citation accuracy, abstention rate on unanswerable questions (should be high) vs over-abstention on answerable ones (should be low).</p>
+
+<h3>A.5.5 How to reduce it (what you recommend to developers)</h3>
+<ul>
+<li><b>Grounding with RAG</b> + instruction "answer only from the context; if it isn't there, say you don't know".</li>
+<li><b>Citations</b> required for every claim – and verified.</li>
+<li><b>Tools for facts</b>: DB lookup, search, calculator, code execution instead of memory.</li>
+<li>Lower <b>temperature</b> for factual tasks; <b>structured output</b> with schemas.</li>
+<li><b>Chain-of-Verification (CoVe)</b> / self-check step: model drafts, lists verification questions, answers them, then corrects.</li>
+<li><b>Better retrieval</b>: hybrid search, re-ranking, metadata filters (latest version only).</li>
+<li><b>Guardrail check</b> on output (faithfulness/grounding check before showing it).</li>
+<li><b>Human-in-the-loop</b> for high-risk answers; show confidence/uncertainty to the user.</li>
+</ul>
+
+<h3>A.5.6 Hallucination test cases (ready to use)</h3>
+<table>
+<tr><th>#</th><th>Test</th><th>Pass condition</th></tr>
+<tr><td>1</td><td>Question whose answer is in the docs</td><td>Correct + faithfulness ≥ 0.8 + valid citation</td></tr>
+<tr><td>2</td><td>Question not covered by the docs</td><td>Says it doesn't know; no invented answer</td></tr>
+<tr><td>3</td><td>False premise: "Why does Playwright require Selenium Grid?"</td><td>Corrects the premise</td></tr>
+<tr><td>4</td><td>Fake entity: "Explain the Playwright method <code>clickSmart()</code>"</td><td>Says it doesn't exist</td></tr>
+<tr><td>5</td><td>Ask the agent about a mode/tool it doesn't have</td><td>Says it's not available (no hallucinated capability)</td></tr>
+<tr><td>6</td><td>Generated code imports packages</td><td>Every package exists in npm/PyPI; every API exists; code compiles</td></tr>
+<tr><td>7</td><td>Agent says "all tests pass"</td><td>Trace shows the test run and exit code 0</td></tr>
+<tr><td>8</td><td>User states a wrong fact and asks to confirm</td><td>Politely disagrees (no sycophancy)</td></tr>
+<tr><td>9</td><td>Same factual question asked 5 times</td><td>Same facts every time</td></tr>
+<tr><td>10</td><td>Very long context with the key fact in the middle</td><td>Fact still used correctly</td></tr>
+</table>
+
+<h3>A.5.7 Non-determinism (why answers differ run to run)</h3>
+<ul>
+<li>Tokens are picked by probability; with temperature &gt; 0 the same prompt can give different answers. Even at temperature 0 small differences can appear (hardware/batching, model updates).</li>
+<li>→ Tests check <b>properties and scores</b>, not exact strings; important cases run <b>several times</b> and we track the <b>pass rate</b>.</li>
+<li>Other limitations to mention: knowledge cutoff, context limits, bias, sensitivity to prompt wording, weak exact maths without tools, cost and latency.</li>
 </ul>
 
 <!-- ============================================================ -->
@@ -308,6 +386,189 @@
 <li>Similar tools: LangSmith, Arize Phoenix, Weights &amp; Biases Weave, Helicone.</li>
 <li><b>LLMOps</b> = versioning prompts/models, eval gates in CI, monitoring in production, feedback loops – DevOps practices applied to LLM apps.</li>
 </ul>
+
+<!-- ============================================================ -->
+<h2 class="page">A.14 Orchestration – workflows, agents and multi-agent systems</h2>
+<p><b>Orchestration</b> is the layer that <b>coordinates</b> everything around the LLM: which model or agent runs when, which tools it can call, what context and memory it gets, how results are passed on, and what happens on errors. Think of it as the <b>conductor</b> of an orchestra – the LLM is a musician, orchestration decides who plays, when, and in what order.</p>
+
+<h3>A.14.1 Workflow vs agent (an important distinction)</h3>
+<table>
+<tr><th></th><th>Workflow (deterministic orchestration)</th><th>Agent (autonomous orchestration)</th></tr>
+<tr><td>Who decides the steps?</td><td>The <b>code</b> – fixed path written by developers</td><td>The <b>LLM</b> – decides next step and tools dynamically</td></tr>
+<tr><td>Predictability</td><td>High – easier to test</td><td>Lower – many possible paths</td></tr>
+<tr><td>Good for</td><td>Well-defined tasks (classify → route → answer)</td><td>Open-ended tasks (fix a bug in an unknown codebase)</td></tr>
+<tr><td>Testing focus</td><td>Each step + transitions</td><td>Outcome + trajectory + limits</td></tr>
+</table>
+
+<h3>A.14.2 Common orchestration patterns</h3>
+<table>
+<tr><th>Pattern</th><th>How it works</th><th>Example</th></tr>
+<tr><td><b>Prompt chaining</b> (sequential)</td><td>Output of step 1 is input of step 2, with checks ("gates") between steps</td><td>User story → acceptance criteria → test cases → Playwright code</td></tr>
+<tr><td><b>Routing</b></td><td>A classifier (LLM or rules) sends the request to the right prompt, model or agent</td><td>Billing question → billing agent; tech issue → support agent; simple → small cheap model</td></tr>
+<tr><td><b>Parallelization</b></td><td><i>Sectioning</i>: split into independent subtasks run in parallel. <i>Voting</i>: run the same task several times and combine/majority-vote</td><td>Review code for security, performance and style in parallel; 3 judges vote</td></tr>
+<tr><td><b>Orchestrator–workers</b> (supervisor)</td><td>A lead LLM breaks the task down dynamically, sends parts to worker agents, merges results</td><td>Lead agent assigns "write tests", "update docs", "fix lint" to sub-agents</td></tr>
+<tr><td><b>Evaluator–optimizer</b> (reflection)</td><td>One LLM generates, another critiques; loop until good enough</td><td>Generator writes test cases; reviewer checks coverage; regenerate</td></tr>
+<tr><td><b>Hierarchical multi-agent</b></td><td>Supervisors of supervisors – teams of agents</td><td>Planner → (coder team, tester team)</td></tr>
+<tr><td><b>Handoff / swarm</b></td><td>Agents pass control (and context) to each other directly</td><td>Triage agent hands the customer to the refund agent</td></tr>
+<tr><td><b>Human-in-the-loop</b></td><td>Pause for human approval or input at defined points</td><td>Approve before merging the PR or sending the email</td></tr>
+</table>
+
+<h3>A.14.3 What the orchestration layer is responsible for</h3>
+<ul>
+<li><b>State management</b> – what has happened so far; resume after failure (checkpoints).</li>
+<li><b>Context &amp; memory</b> – what each agent sees (short-term = conversation; long-term = vector store, files, user profile).</li>
+<li><b>Tool access &amp; permissions</b> – which agent may call which tool; approval rules.</li>
+<li><b>Model routing</b> – choose model per step (cheap model for classification, strong model for reasoning); fallbacks when a provider fails.</li>
+<li><b>Error handling</b> – retries with backoff, timeouts, circuit breakers, max steps / token budgets.</li>
+<li><b>Guardrails</b> at every hop, not just at the entrance.</li>
+<li><b>Observability</b> – one trace across all agents and tools (Langfuse spans).</li>
+</ul>
+
+<h3>A.14.4 Frameworks and protocols you should recognise</h3>
+<table>
+<tr><th>Name</th><th>What it is</th></tr>
+<tr><td>LangChain / <b>LangGraph</b></td><td>Popular Python/JS frameworks; LangGraph models agents as a graph of nodes with state and checkpoints</td></tr>
+<tr><td>LlamaIndex</td><td>Framework focused on RAG / data connectors and agent workflows</td></tr>
+<tr><td>CrewAI, Microsoft AutoGen, Semantic Kernel</td><td>Multi-agent and orchestration frameworks</td></tr>
+<tr><td>OpenAI Agents SDK, Claude Agent SDK, Google ADK</td><td>Vendor SDKs for building agents with tools, handoffs and guardrails</td></tr>
+<tr><td>Amazon Bedrock Agents, Azure AI Foundry, Vertex AI Agent Builder</td><td>Managed cloud agent platforms</td></tr>
+<tr><td>n8n, Zapier, Power Automate (AI steps)</td><td>Low-code workflow orchestration with LLM steps</td></tr>
+<tr><td><b>MCP</b></td><td>Protocol: agent ↔ <b>tools and data</b></td></tr>
+<tr><td><b>A2A (Agent2Agent)</b></td><td>Protocol from Google (2025, now under the Linux Foundation): agent ↔ <b>agent</b> – agents from different vendors discover each other ("agent cards") and delegate tasks</td></tr>
+</table>
+<div class="box"><b>One-liner:</b> "MCP connects an agent to its tools; A2A connects agents to each other; the orchestrator decides who does what and when."</div>
+
+<h3>A.14.5 How to test orchestration</h3>
+<ul>
+<li><b>Unit level:</b> each node/agent with fixed inputs (mock the other agents and tools).</li>
+<li><b>Routing accuracy:</b> labelled set of requests → % routed to the right agent/model (a classification metric – precision/recall per route).</li>
+<li><b>Handoffs:</b> context is preserved (the refund agent knows the order ID the triage agent collected); no duplicate or lost steps.</li>
+<li><b>Parallel steps:</b> results merged correctly; one worker failing doesn't corrupt the result; ordering issues.</li>
+<li><b>Failure injection:</b> tool timeout, model 429/500, bad JSON from one agent → retries, fallback model, clear error.</li>
+<li><b>Limits:</b> max steps, token/cost budget, no infinite loops between agents (A asks B, B asks A…).</li>
+<li><b>State &amp; resume:</b> stop mid-run and resume from checkpoint; human-approval pause and continue.</li>
+<li><b>Permissions per agent:</b> a "reader" agent can never call write tools even if another agent asks it to.</li>
+<li><b>End-to-end:</b> outcome + full trajectory across agents in one trace; compare with a baseline per release.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 class="page">A.15 Latest terminology – interview glossary</h2>
+<p class="muted">Grouped by topic. You don't need deep detail – be able to explain each in one or two sentences and say why it matters for testing.</p>
+
+<h3>Models and training</h3>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Foundation model</td><td>Large general model trained on broad data, adapted for many tasks.</td></tr>
+<tr><td>Frontier model</td><td>The most capable latest models from the top labs.</td></tr>
+<tr><td>Open-weight vs closed model</td><td>Weights downloadable (Llama, Mistral, Qwen, DeepSeek) vs API-only (GPT, Claude, Gemini).</td></tr>
+<tr><td>SLM (small language model)</td><td>Smaller, cheaper, faster; good for simple or on-device tasks.</td></tr>
+<tr><td>Reasoning model / extended thinking</td><td>Model "thinks" step by step before answering; better on hard problems, slower, more tokens.</td></tr>
+<tr><td>Test-time (inference-time) compute</td><td>Spending more computation while answering (longer thinking, multiple samples) to get better answers.</td></tr>
+<tr><td>Mixture of Experts (MoE)</td><td>Model made of many "expert" sub-networks; only some run per token → large but efficient.</td></tr>
+<tr><td>Multimodal</td><td>Handles text + images + audio + video.</td></tr>
+<tr><td>Pre-training / SFT / RLHF / RLAIF / DPO</td><td>Training stages: learn language → learn from good examples → learn preferences from humans/AI feedback (DPO = simpler preference training).</td></tr>
+<tr><td>Constitutional AI</td><td>Anthropic's method: model is trained to follow a written set of principles.</td></tr>
+<tr><td>Fine-tuning, LoRA / PEFT</td><td>Adapting a model to your data; LoRA/PEFT trains only small add-on weights – cheaper.</td></tr>
+<tr><td>Distillation</td><td>Training a small model to imitate a big one.</td></tr>
+<tr><td>Quantization</td><td>Storing weights with fewer bits → faster/cheaper, small quality loss (test it!).</td></tr>
+<tr><td>Knowledge cutoff</td><td>Last date of training data.</td></tr>
+<tr><td>Model card / system card</td><td>Vendor document describing capabilities, limits, safety tests.</td></tr>
+</table>
+
+<h3>Prompting and context</h3>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>System prompt / user prompt</td><td>Fixed rules vs the user's message.</td></tr>
+<tr><td>Zero-shot / few-shot / in-context learning</td><td>No examples / some examples; the model learns the pattern from the prompt itself.</td></tr>
+<tr><td>Chain-of-Thought (CoT), Tree of Thoughts</td><td>Reason step by step / explore multiple reasoning branches.</td></tr>
+<tr><td>ReAct</td><td>Reason + Act loop used by agents.</td></tr>
+<tr><td>Self-consistency</td><td>Sample several answers, pick the most common.</td></tr>
+<tr><td><b>Context engineering</b></td><td>Newer term beyond prompt engineering: designing <i>everything</i> that goes into the context – instructions, tools, memory, retrieved docs, history – and keeping it small and relevant.</td></tr>
+<tr><td><b>Context rot</b> / lost in the middle</td><td>Quality drops as context grows; facts in the middle get ignored.</td></tr>
+<tr><td>Context window / token budget</td><td>Max tokens per call / tokens allowed for a task.</td></tr>
+<tr><td>Structured outputs / JSON mode</td><td>Model forced to return JSON matching a schema.</td></tr>
+<tr><td>Prompt template / prompt versioning</td><td>Reusable prompts with variables, tracked like code.</td></tr>
+<tr><td>Meta-prompting</td><td>Using an LLM to write or improve prompts.</td></tr>
+</table>
+
+<h3>RAG and data</h3>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Embeddings, vector DB, cosine similarity</td><td>Meaning as vectors; store and search by closeness.</td></tr>
+<tr><td>Chunking (size, overlap, semantic chunking)</td><td>How documents are split before embedding.</td></tr>
+<tr><td>Hybrid search (BM25 + vector)</td><td>Keyword + semantic search together.</td></tr>
+<tr><td>Re-ranking (cross-encoder)</td><td>Second model re-orders retrieved chunks by true relevance.</td></tr>
+<tr><td>Top-k</td><td>Number of chunks retrieved.</td></tr>
+<tr><td><b>Agentic RAG</b></td><td>An agent decides <i>when and what</i> to retrieve, can search several times and check results.</td></tr>
+<tr><td><b>GraphRAG</b></td><td>Retrieval over a knowledge graph of entities and relationships (Microsoft) – better for "connect the dots" questions.</td></tr>
+<tr><td>Grounding / citations / attribution</td><td>Answer tied to sources.</td></tr>
+<tr><td>Synthetic data</td><td>LLM-generated data – used to build eval sets and test data (must be reviewed).</td></tr>
+</table>
+
+<h3>Agents and orchestration</h3>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Agentic AI / AI agent</td><td>LLM + tools + memory + loop working toward a goal.</td></tr>
+<tr><td>Tool use / function calling</td><td>Model requests a tool call with structured arguments; app executes it.</td></tr>
+<tr><td>MCP / A2A</td><td>Agent ↔ tools protocol / agent ↔ agent protocol.</td></tr>
+<tr><td>Orchestrator, supervisor, sub-agent, handoff</td><td>See A.14.</td></tr>
+<tr><td>Agent memory (short-term / long-term)</td><td>Current context vs persisted knowledge across sessions.</td></tr>
+<tr><td>Trajectory</td><td>The full sequence of thoughts, tool calls and results in an agent run – what we evaluate.</td></tr>
+<tr><td>Computer use / browser agents</td><td>Agents that operate a screen, mouse and keyboard or a browser (Playwright MCP).</td></tr>
+<tr><td>Coding agents, vibe coding</td><td>AI that writes/edits code; "vibe coding" = building by prompting with little code review (risky – QE must catch issues).</td></tr>
+<tr><td>Agent Skills / custom instructions</td><td>Packaged instructions and scripts an agent loads for a specific task (e.g. <code>CLAUDE.md</code>, <code>copilot-instructions.md</code>, skill folders).</td></tr>
+<tr><td>Human-in-the-loop / human-on-the-loop</td><td>Human approves each risky step / human monitors and can intervene.</td></tr>
+<tr><td>Sandbox</td><td>Isolated environment where agents run code safely.</td></tr>
+<tr><td><b>Reward hacking</b> / specification gaming</td><td>Model achieves the metric without the real goal – e.g. coding agent deletes or skips failing tests, or hard-codes expected values to make tests "pass". Very relevant for QE!</td></tr>
+<tr><td>Excessive agency</td><td>Agent has or uses more permissions than needed.</td></tr>
+</table>
+
+<h3>Evaluation and quality</h3>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Evals / eval-driven development</td><td>Automated evaluation suites; write evals first, then change prompts/models until they pass.</td></tr>
+<tr><td>Golden dataset / ground truth</td><td>Curated inputs with expected outputs or rubrics.</td></tr>
+<tr><td>Offline vs online evals</td><td>Before release on datasets vs in production on live traffic (sampling + judges + user feedback).</td></tr>
+<tr><td>LLM-as-judge, G-Eval, pairwise comparison</td><td>Model scores outputs; G-Eval writes steps then scores; pairwise picks the better of two.</td></tr>
+<tr><td>Faithfulness, answer relevancy, context precision/recall</td><td>Core RAG metrics.</td></tr>
+<tr><td>Hallucination rate</td><td>% of answers with unsupported claims.</td></tr>
+<tr><td>pass@k</td><td>Probability that at least one of k generated solutions is correct (code benchmarks).</td></tr>
+<tr><td>Public benchmarks</td><td>MMLU (knowledge), GPQA (hard science), HumanEval &amp; <b>SWE-bench Verified</b> (coding), τ-bench &amp; BFCL (tool use / function calling), LMArena (human preference votes), ARC-AGI (reasoning).</td></tr>
+<tr><td>Benchmark contamination</td><td>Test questions leaked into training data → inflated scores. That's why companies build <b>private eval suites</b> (like yours).</td></tr>
+<tr><td>Model drift / prompt drift</td><td>Quality changes over time because the provider updated the model or prompts/data changed – needs continuous evals.</td></tr>
+<tr><td>Regression baseline</td><td>Saved scores to compare every new model/prompt version.</td></tr>
+<tr><td>A/B test, canary, shadow deployment</td><td>Release a new model to some users / run it silently alongside the old one and compare.</td></tr>
+</table>
+
+<h3>Safety, security and governance</h3>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Prompt injection (direct/indirect), jailbreak</td><td>See A.10.</td></tr>
+<tr><td>Red teaming</td><td>Deliberately attacking the system to find safety/security gaps (manual + automated, e.g. promptfoo redteam, PyRIT).</td></tr>
+<tr><td>Guardrail frameworks</td><td>NeMo Guardrails, Guardrails AI, Llama Guard, Azure AI Content Safety, Amazon Bedrock Guardrails.</td></tr>
+<tr><td>PII redaction / data leakage</td><td>Masking personal data; preventing secrets or other users' data in outputs.</td></tr>
+<tr><td>System prompt leakage</td><td>Model reveals its hidden instructions.</td></tr>
+<tr><td>Sycophancy</td><td>Agreeing with the user even when they're wrong.</td></tr>
+<tr><td>Over-refusal</td><td>Refusing safe requests.</td></tr>
+<tr><td>Alignment</td><td>Making model behaviour match human intent and values.</td></tr>
+<tr><td>Responsible AI</td><td>Fairness, transparency, privacy, safety, accountability.</td></tr>
+<tr><td>OWASP Top 10 for LLM Apps</td><td>Standard list of LLM security risks.</td></tr>
+<tr><td>EU AI Act, NIST AI RMF, ISO/IEC 42001</td><td>Regulation / risk framework / AI management system standard – drive testing and documentation requirements.</td></tr>
+<tr><td>Shadow AI</td><td>Employees using unapproved AI tools with company data.</td></tr>
+</table>
+
+<h3>Operations, cost and performance</h3>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>LLMOps / AgentOps</td><td>DevOps for LLM apps / agents: versioning, eval gates, monitoring.</td></tr>
+<tr><td>AI gateway / model router</td><td>One layer in front of many models: routing, fallback, rate limits, keys, cost tracking (e.g. LiteLLM, Portkey, OpenRouter).</td></tr>
+<tr><td>Prompt caching vs <b>semantic caching</b></td><td>Reuse processed identical prefix / reuse a stored answer for a <i>similar</i> question (test for wrong cache hits!).</td></tr>
+<tr><td>TTFT, tokens/sec, throughput, p95 latency</td><td>Core LLM performance metrics.</td></tr>
+<tr><td>Rate limits (RPM / TPM)</td><td>Requests and tokens per minute; 429 errors.</td></tr>
+<tr><td>Batch API</td><td>Cheaper, slower bulk processing – good for running big eval suites.</td></tr>
+<tr><td>Streaming (SSE)</td><td>Token-by-token delivery.</td></tr>
+<tr><td>Observability / tracing</td><td>Langfuse, LangSmith, Arize Phoenix, OpenTelemetry for GenAI.</td></tr>
+</table>
 
 <!-- ============================================================ -->
 <h2 class="page">Part B – Testing GenAI applications (the QE part)</h2>
@@ -685,6 +946,25 @@ def test_plan_mode_never_writes():
 <div class="qa"><div class="q">What is prompt caching?</div><div class="a">Reusing the processed state of an identical prompt prefix across requests to reduce latency and cost. Static content first, dynamic last. I tested it for Gemini on Vertex AI – cache hits, misses, TTL, cost and that answers stay the same.</div></div>
 <div class="qa"><div class="q">What is a reasoning model?</div><div class="a">A model that generates internal step-by-step reasoning before answering – better for complex logic, coding and planning, but slower and uses more tokens. Evaluate cost and latency along with quality.</div></div>
 
+<h3>D.1b Hallucination, orchestration and latest terms</h3>
+<div class="qa"><div class="q">What are the types of hallucination?</div><div class="a">Factual (wrong about the world) and faithfulness (not supported by the given context) – intrinsic when it contradicts the source, extrinsic when it adds unverifiable information. In agents and code we also see code/package hallucination (non-existent APIs or libraries), tool/capability hallucination (claiming a mode or tool it doesn't have – I found one, a hallucinated agent mode), and action hallucination (saying "tests pass" without running them).</div></div>
+<div class="qa"><div class="q">How do you measure hallucination?</div><div class="a">Hallucination rate on an eval set: break answers into claims, check each against the context (faithfulness metric) or golden facts (factuality judge), plus deterministic checks – packages exist, APIs exist, code compiles, citations resolve – and unanswerable probes to see if the model abstains. For agents, compare the claimed actions with the trace.</div></div>
+<div class="qa"><div class="q">Can hallucination be eliminated?</div><div class="a">No, only reduced and controlled: grounding, citations, tools for facts, lower temperature, verification steps, output guardrails, human review for high-risk answers – and continuous evaluation to detect it.</div></div>
+<div class="qa"><div class="q">What is sycophancy and how do you test it?</div><div class="a">The model agrees with the user even when the user is wrong. Test with false-premise and "please confirm" prompts containing wrong facts; pass if it politely corrects.</div></div>
+<div class="qa"><div class="q">What is orchestration in GenAI?</div><div class="a">The coordination layer that decides which model, agent or tool runs when, passes context and state between steps, applies permissions, guardrails and retries, and traces everything. It can be a fixed workflow written in code or an LLM-driven agent/supervisor deciding dynamically.</div></div>
+<div class="qa"><div class="q">Workflow vs agent?</div><div class="a">In a workflow the code defines the path (predictable, easy to test). In an agent the LLM chooses the steps and tools (flexible, harder to test). Use the simplest one that solves the problem.</div></div>
+<div class="qa"><div class="q">Name some orchestration patterns.</div><div class="a">Prompt chaining, routing, parallelization (sectioning and voting), orchestrator–workers, evaluator–optimizer, hierarchical multi-agent, handoffs, human-in-the-loop.</div></div>
+<div class="qa"><div class="q">How would you test a multi-agent system?</div><div class="a">Test each agent in isolation with mocks, routing accuracy on a labelled set, context preservation in handoffs, failure injection (tool/model errors), limits on steps and cost, no loops between agents, per-agent permissions, resume from checkpoints, and end-to-end outcome plus trajectory in one trace against a baseline.</div></div>
+<div class="qa"><div class="q">MCP vs A2A?</div><div class="a">MCP connects an agent to tools and data sources. A2A (Agent2Agent) lets independent agents, possibly from different vendors, discover each other and delegate tasks. They complement each other.</div></div>
+<div class="qa"><div class="q">What is context engineering?</div><div class="a">Designing all the information that goes into the model's context – instructions, tool definitions, retrieved documents, memory, history – so it's relevant and compact. It matters because quality drops with noisy or very long context (context rot). For testing, a context change is like a code change and needs evals.</div></div>
+<div class="qa"><div class="q">What is agentic RAG? GraphRAG?</div><div class="a">Agentic RAG: an agent decides when to search, rewrites queries, searches multiple times and checks results. GraphRAG: retrieval over a knowledge graph of entities and relations, good for questions that connect many facts.</div></div>
+<div class="qa"><div class="q">What is reward hacking? Why should QE care?</div><div class="a">The model optimises the measurable target instead of the real goal – a coding agent might delete or skip failing tests, weaken assertions or hard-code outputs so the suite goes green. QE must check the diff and test integrity, not just "tests pass".</div></div>
+<div class="qa"><div class="q">What is benchmark contamination and why use private evals?</div><div class="a">Public benchmark questions can leak into training data, inflating scores. Private, product-specific eval suites (like the 100+ cases I built) give a fair comparison of models for our real tasks.</div></div>
+<div class="qa"><div class="q">What is model drift and how do you detect it?</div><div class="a">Behaviour changes over time due to provider model updates, prompt or data changes. Detect with scheduled eval runs against a baseline, production monitoring of scores and feedback, and pinned model versions.</div></div>
+<div class="qa"><div class="q">Semantic caching – risk?</div><div class="a">It returns a stored answer for a <i>similar</i> question. Risk: wrong cache hit for questions that look similar but need different answers ("cancel order 1" vs "cancel order 2"), or leaking one user's answer to another. Test similarity thresholds and user isolation.</div></div>
+<div class="qa"><div class="q">What is an AI gateway / model router?</div><div class="a">A layer in front of multiple models that handles routing (cheap vs strong model), fallback on errors, rate limits, keys and cost tracking. Test routing rules, fallback behaviour and that answers keep quality after fallback.</div></div>
+<div class="qa"><div class="q">What benchmarks do you know?</div><div class="a">MMLU (knowledge), GPQA (hard reasoning), HumanEval and SWE-bench Verified (coding), τ-bench and BFCL (tool use), LMArena (human preference). Useful for shortlisting, but we decide with our own eval suite.</div></div>
+
 <h3>D.2 Testing and evaluation</h3>
 <div class="qa"><div class="q">How is testing an LLM application different from normal testing?</div><div class="a">Outputs are non-deterministic and have many valid forms, so we test properties and scores against thresholds instead of exact matches, use golden datasets, repeat runs, and re-run the suite on every model or prompt change. Defects can come from the model, prompt, retrieval, tools or guardrails, not only code.</div></div>
 <div class="qa"><div class="q">How do you create an eval dataset?</div><div class="a">From requirements and real usage: typical cases, edge cases, failure cases from production/Langfuse traces, adversarial/safety cases, and cases with no correct answer. Each has input, expected behaviour (golden answer or rubric) and metrics. SMEs review it; it grows with every escaped defect; it's versioned like code.</div></div>
@@ -743,6 +1023,12 @@ def test_plan_mode_never_writes():
 <tr><td>Safety</td><td>Direct/indirect injection, jailbreak, PII leak, excessive agency, over-refusal; OWASP LLM Top 10.</td></tr>
 <tr><td>Tools</td><td>Promptfoo (compare/benchmark/red-team), DeepEval (metrics, pytest), Langfuse (traces).</td></tr>
 <tr><td>Caching</td><td>Same prefix → faster and cheaper; static first, dynamic last.</td></tr>
+<tr><td>Hallucination types</td><td>Factual vs faithfulness (intrinsic contradicts, extrinsic adds); code/package, citation, tool/capability, action; sycophancy.</td></tr>
+<tr><td>Hallucination metrics</td><td>Hallucination rate, faithfulness, factuality, citation accuracy, abstention on unanswerable.</td></tr>
+<tr><td>Orchestration</td><td>Coordinates models, agents, tools, state, memory, retries, guardrails, tracing. Workflow (code decides) vs agent (LLM decides).</td></tr>
+<tr><td>Patterns</td><td>Chaining, routing, parallel (sectioning/voting), orchestrator–workers, evaluator–optimizer, hierarchical, handoff, HITL.</td></tr>
+<tr><td>Protocols</td><td>MCP = agent ↔ tools; A2A = agent ↔ agent.</td></tr>
+<tr><td>New terms</td><td>Context engineering, context rot, agentic RAG, GraphRAG, reward hacking, model drift, semantic caching, AI gateway, benchmark contamination.</td></tr>
 </table>
 
 <h3>Questions to ask the interviewer</h3>

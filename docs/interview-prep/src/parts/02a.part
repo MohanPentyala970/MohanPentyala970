@@ -22,9 +22,10 @@
 <p><b>Part A – Theory</b></p>
 <ul class="toc">
 <li>A.1 AI → ML → Deep Learning → GenAI → LLM · A.2 What is an LLM and how it is built · A.3 Key terms (tokens, context, temperature…)</li>
-<li>A.4 <b>What happens when you send a prompt</b> – step by step · A.5 Why LLMs hallucinate and are non-deterministic</li>
+<li>A.4 <b>What happens when you send a prompt</b> – step by step · A.5 <b>Hallucination deep dive</b> (types, causes, detection, mitigation, test cases)</li>
 <li>A.6 Prompt engineering basics · A.7 RAG · A.8 Agentic AI &amp; tool calling · A.9 MCP · A.10 Guardrails &amp; safety</li>
 <li>A.11 Voice agents · A.12 Prompt caching · A.13 Observability (Langfuse) &amp; LLMOps</li>
+<li>A.14 <b>Orchestration</b> – workflows vs agents, patterns, multi-agent, frameworks, A2A, testing · A.15 <b>Latest terminology glossary</b></li>
 </ul>
 <p><b>Part B – Testing GenAI (the QE part)</b></p>
 <ul class="toc">
@@ -33,7 +34,7 @@
 <li>B.8 Safety / red-team testing · B.9 Performance testing of LLM APIs · B.10 Testing prompt caching &amp; MCP</li>
 </ul>
 <p><b>Part C – Scenario test cases</b> (chatbot, RAG bot, coding agent Plan mode, test-generation agent, MCP tool, voice agent)</p>
-<p><b>Part D – Interview Q&amp;A (30 questions), your resume stories (STAR), revision sheet</b></p>
+<p><b>Part D – Interview Q&amp;A (48 questions), your resume stories (STAR), revision sheet</b></p>
 
 <!-- ============================================================ -->
 <h2 class="page">Part A – Theory</h2>
