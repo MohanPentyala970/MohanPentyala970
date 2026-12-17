@@ -1154,6 +1154,63 @@ await test.step('Add item to cart', async () => {         <span class="c">// rea
 test.info().annotations.push({ type: 'issue', description: 'JIRA-456' });
 await test.info().attach('api-response', { body: JSON.stringify(json), contentType: 'application/json' });</pre>
 
+<h4>The six annotations at a glance – when and why</h4>
+<div class="cards anno">
+<div class="card"><b>🎯 test.only() – focus</b>
+<i>When:</i> debug one failing test without running the whole suite.
+<pre>test.only('login works', async ({ page }) => {
+  await page.goto('/login');
+});</pre>
+⚠️ Remove before committing – <code>forbidOnly: !!process.env.CI</code> fails the CI run if one slips in.</div>
+<div class="card"><b>⏭️ test.skip() – don't run</b>
+<i>When:</i> the feature isn't supported on a browser, environment or config.
+<pre>test('payment', async ({ page, browserName }) => {
+  test.skip(browserName === 'firefox', 'Not supported in Firefox yet');
+  await page.goto('/payment');
+});</pre>
+Conditional skip keeps one test file for all projects.</div>
+<div class="card"><b>❌ test.fail() – expect it to fail</b>
+<i>When:</i> a known product bug makes the test fail today.
+<pre>test('password rules', async ({ page }) => {
+  test.fail();                // known bug BUG-482
+  // test steps …
+});</pre>
+It <strong>runs</strong>; it is reported as a failure if it unexpectedly <i>passes</i> – that tells you the bug got fixed.</div>
+<div class="card"><b>🔧 test.fixme() – needs repair</b>
+<i>When:</i> the test itself is broken and under investigation.
+<pre>test('checkout', async ({ page }) => {
+  test.fixme(true, 'Checkout flow needs investigation');
+  // test steps …
+});</pre>
+Not run at all – the quarantine tool for flaky tests (always with a ticket).</div>
+<div class="card"><b>🐢 test.slow() – more time</b>
+<i>When:</i> the flow is naturally long – report generation, big uploads, data processing.
+<pre>test('financial report', async ({ page }) => {
+  test.slow();                // timeout × 3
+  // report generation steps …
+});</pre>
+Better than raising the global timeout for everyone.</div>
+<div class="card"><b>🏷️ Custom annotations – metadata</b>
+<i>When:</i> link a test to an issue, requirement or test case ID.
+<pre>test('login', {
+  tag: '@smoke',
+  annotation: { type: 'issue', description: 'BUG-123' },
+}, async ({ page }) => {
+  // test steps …
+});</pre>
+Shown in the HTML report; a custom reporter can push them to Jira/Xray.</div>
+</div>
+<table>
+<tr><th>Annotation</th><th>Does the test run?</th><th>Result shown</th><th>Use it for</th></tr>
+<tr><td>only</td><td>Only these tests run</td><td>normal</td><td>local debugging</td></tr>
+<tr><td>skip</td><td>No</td><td>skipped</td><td>not applicable here</td></tr>
+<tr><td>fixme</td><td>No</td><td>skipped (marked fixme)</td><td>broken test, ticket raised</td></tr>
+<tr><td>fail</td><td>Yes</td><td>passes when it fails; fails if it passes</td><td>known product bug</td></tr>
+<tr><td>slow</td><td>Yes</td><td>normal, 3× timeout</td><td>long flows</td></tr>
+<tr><td>annotation / tag</td><td>Yes</td><td>metadata in report; tags filter with <code>--grep</code></td><td>traceability, test selection</td></tr>
+</table>
+<div class="box warn"><b>Trap interviewers like:</b> "What's the difference between <code>skip</code>, <code>fixme</code> and <code>fail</code>?" – skip = not relevant here, fixme = the <i>test</i> is broken (don't run it), fail = the <i>product</i> is broken (run it and expect failure, so you're told the day it's fixed).</div>
+
 <h3>7.3 Hooks</h3>
 <pre>test.beforeAll(async () => {});   <span class="c">// once per worker per describe block</span>
 test.beforeEach(async ({ page }) => {});
@@ -1202,9 +1259,9 @@ test.afterAll(async () => {});
 <div class="quiz"><div class="qh">Test yourself – chapter 7</div><ol>
 <li>Tests inside one file – parallel or serial by default?</li>
 <li>How do you split a suite across 4 CI machines and still get one report?</li>
-<li>What does <code>test.fixme</code> mean, and when do you use it?</li>
+<li>What does <code>test.fixme</code> mean, and how is it different from <code>test.fail</code>?</li>
 <li>A test passes only on retry. What does the report call it and what do you do next?</li></ol>
-<div class="ans">1 serial (unless <code>fullyParallel</code> or describe mode parallel). 2 <code>--shard=1/4…4/4</code> with the blob reporter, then <code>merge-reports</code>. 3 skip + "needs fixing" – quarantine a known issue with a ticket. 4 "flaky" – reproduce with <code>--repeat-each</code>, open the failed attempt's trace, fix the root cause.</div></div>
+<div class="ans">1 serial (unless <code>fullyParallel</code> or describe mode parallel). 2 <code>--shard=1/4…4/4</code> with the blob reporter, then <code>merge-reports</code>. 3 fixme = the test is broken, so it is not run (quarantine with a ticket); fail = the product has a known bug, so the test runs and is expected to fail. 4 "flaky" – reproduce with <code>--repeat-each</code>, open the failed attempt's trace, fix the root cause.</div></div>
 
 <!-- ============================================================ -->
 </section>
