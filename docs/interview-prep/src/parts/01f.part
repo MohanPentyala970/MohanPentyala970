@@ -1,0 +1,210 @@
+
+<!-- ============================================================ -->
+<h2 class="page" data-n="12">Capstone – e-commerce project, end to end</h2>
+<div class="opener"><span>⏱ 2–3 hours to build</span><span>🔥🔥🔥 "walk me through a real E2E test"</span><span>🛒 put it on your GitHub</span></div>
+<div class="learn"><ul><li>combine page objects, fixtures, API setup and web-first assertions in one real journey,</li><li>split a long journey into readable <code>test.step</code>s,</li><li>say what each step must validate,</li><li>explain which quality layer covers what.</li></ul></div>
+
+<h3>12.1 The business flow</h3>
+<div class="flow">
+  <div class="node">🔐 Login<br><small>storageState</small></div><div class="arrow">➜</div>
+  <div class="node">🔍 Search<br><small>product visible</small></div><div class="arrow">➜</div>
+  <div class="node">🛒 Cart<br><small>item + qty</small></div><div class="arrow">➜</div>
+  <div class="node">💳 Checkout<br><small>order number</small></div>
+</div>
+<p>The app is a demo shop (any practice site works – adapt the labels). It uses the chapter 4 framework, so these files are added to <code>src/pages/</code> and <code>src/fixtures/test.ts</code>.</p>
+<pre>src/
+├── pages/
+│   ├── ProductsPage.ts        # search + add to cart
+│   ├── CartPage.ts            # rows, quantity, total
+│   └── CheckoutPage.ts        # address, payment (sandbox), confirmation
+├── fixtures/test.ts           # adds productsPage, cartPage, checkoutPage
+tests/
+└── e2e/purchase.e2e.spec.ts   # the journey</pre>
+
+<h3>12.2 Page objects</h3>
+<div class="file">src/pages/ProductsPage.ts</div>
+<pre>import { Page, Locator } from '@playwright/test';
+import { BasePage } from './BasePage';
+
+export class ProductsPage extends BasePage {
+  readonly path = '/products';
+  readonly search: Locator;
+  readonly cartBadge: Locator;
+
+  constructor(page: Page) {
+    super(page);
+    this.search = page.getByPlaceholder('Search products');
+    this.cartBadge = page.getByTestId('cart-count');
+  }
+
+  card(name: string): Locator {                       <span class="c">// one product tile, found by its visible name</span>
+    return this.page.getByRole('article').filter({ hasText: name });
+  }
+
+  async searchFor(term: string): Promise&lt;void> {
+    await this.search.fill(term);
+    await this.search.press('Enter');
+  }
+
+  async addToCart(name: string): Promise&lt;void> {
+    await this.card(name).getByRole('button', { name: 'Add to cart' }).click();
+  }
+
+  async openCart(): Promise&lt;void> {
+    await this.page.getByRole('link', { name: 'Cart' }).click();
+  }
+}</pre>
+
+<div class="file">src/pages/CartPage.ts</div>
+<pre>import { Page, Locator } from '@playwright/test';
+import { BasePage } from './BasePage';
+
+export class CartPage extends BasePage {
+  readonly path = '/cart';
+  readonly total: Locator;
+  readonly checkout: Locator;
+
+  constructor(page: Page) {
+    super(page);
+    this.total = page.getByTestId('cart-total');
+    this.checkout = page.getByRole('button', { name: 'Proceed to checkout' });
+  }
+
+  row(name: string): Locator {
+    return this.page.getByRole('row').filter({ hasText: name });
+  }
+
+  async setQuantity(name: string, qty: number): Promise&lt;void> {
+    await this.row(name).getByRole('spinbutton', { name: 'Quantity' }).fill(String(qty));
+  }
+
+  async itemPrices(): Promise&lt;number[]> {
+    const texts = await this.page.getByTestId('line-total').allInnerTexts();
+    return texts.map((t) => Number(t.replace(/[^\d.]/g, '')));
+  }
+}</pre>
+
+<div class="file">src/pages/CheckoutPage.ts</div>
+<pre>import { Page, Locator } from '@playwright/test';
+import { BasePage } from './BasePage';
+
+export interface Address { name: string; line1: string; city: string; pin: string; phone: string; }
+
+export class CheckoutPage extends BasePage {
+  readonly path = '/checkout';
+  readonly placeOrder: Locator;
+  readonly confirmation: Locator;
+  readonly orderNumber: Locator;
+
+  constructor(page: Page) {
+    super(page);
+    this.placeOrder = page.getByRole('button', { name: 'Place order' });
+    this.confirmation = page.getByRole('heading', { name: 'Thank you for your order' });
+    this.orderNumber = page.getByTestId('order-number');
+  }
+
+  async fillAddress(a: Address): Promise&lt;void> {
+    await this.page.getByLabel('Full name').fill(a.name);
+    await this.page.getByLabel('Address line 1').fill(a.line1);
+    await this.page.getByLabel('City').fill(a.city);
+    await this.page.getByLabel('PIN code').fill(a.pin);
+    await this.page.getByLabel('Phone').fill(a.phone);
+  }
+
+  async payWithTestCard(): Promise&lt;void> {             <span class="c">// payment provider's sandbox card – never a real one</span>
+    const pay = this.page.frameLocator('iframe[title="Secure payment"]');
+    await pay.getByLabel('Card number').fill('4111 1111 1111 1111');
+    await pay.getByLabel('Expiry').fill('12/30');
+    await pay.getByLabel('CVV').fill('123');
+  }
+}</pre>
+
+<div class="file">src/fixtures/test.ts (added fixtures)</div>
+<pre>  productsPage: async ({ page }, use) => { await use(new ProductsPage(page)); },
+  cartPage:     async ({ page }, use) => { await use(new CartPage(page)); },
+  checkoutPage: async ({ page }, use) => { await use(new CheckoutPage(page)); },
+  emptyCart: [async ({ request }, use) => {             <span class="c">// auto: every test starts with an empty cart</span>
+    await request.delete(`${process.env.API_URL}/cart`);
+    await use();
+  }, { auto: true }],</pre>
+
+<h3>12.3 The journey spec</h3>
+<div class="file">tests/e2e/purchase.e2e.spec.ts</div>
+<pre>import { test, expect } from '../../src/fixtures/test';
+
+const address = { name: 'Test Customer', line1: '1 Test Street', city: 'Hyderabad', pin: '500081', phone: '9000000000' };
+
+test('customer buys two laptops @smoke @e2e', async ({ productsPage, cartPage, checkoutPage, page }) => {
+  await test.step('search for the product', async () => {
+    await productsPage.open();
+    await productsPage.searchFor('Laptop');
+    await expect(productsPage.card('Laptop Pro 14')).toBeVisible();
+  });
+
+  await test.step('add it to the cart', async () => {
+    await productsPage.addToCart('Laptop Pro 14');
+    await expect(productsPage.cartBadge).toHaveText('1');
+  });
+
+  await test.step('set quantity to 2 and check the total', async () => {
+    await productsPage.openCart();
+    await cartPage.setQuantity('Laptop Pro 14', 2);
+    await expect(cartPage.row('Laptop Pro 14')).toContainText('2');
+    const sum = (await cartPage.itemPrices()).reduce((a, b) => a + b, 0);
+    await expect(cartPage.total).toContainText(sum.toLocaleString('en-IN'));
+  });
+
+  await test.step('checkout with a sandbox card', async () => {
+    await cartPage.checkout.click();
+    await checkoutPage.fillAddress(address);
+    await checkoutPage.payWithTestCard();
+    const orderCall = page.waitForResponse((r) => r.url().includes('/api/orders') &amp;&amp; r.request().method() === 'POST');
+    await checkoutPage.placeOrder.click();
+    expect((await orderCall).status()).toBe(201);
+  });
+
+  await test.step('see the confirmation', async () => {
+    await expect(checkoutPage.confirmation).toBeVisible();
+    await expect(checkoutPage.orderNumber).toHaveText(/^ORD-\d+$/);
+  });
+});</pre>
+<div class="box"><b>Why it reads well:</b> every <code>test.step</code> shows as a named block in the HTML report and the trace, so a failure says "failed in <i>set quantity to 2 and check the total</i>" – anyone can understand it without reading code.</div>
+
+<h3>12.4 What each step must validate</h3>
+<table>
+<tr><th>Step</th><th>UI check</th><th>Deeper check (API / DB)</th></tr>
+<tr><td>Login</td><td>Dashboard heading or account menu visible</td><td>Session cookie present (storageState)</td></tr>
+<tr><td>Search</td><td>Product card visible; all results contain the keyword</td><td>Search API returns 200 and the item</td></tr>
+<tr><td>Add to cart</td><td>Badge count updates</td><td><code>GET /api/cart</code> contains the item</td></tr>
+<tr><td>Cart</td><td>Right product, quantity, line totals, grand total</td><td>Totals match price × qty from the API</td></tr>
+<tr><td>Checkout</td><td>Address saved, order summary correct</td><td><code>POST /api/orders</code> → 201</td></tr>
+<tr><td>Confirmation</td><td>Thank-you heading + order number format</td><td>Order row in DB with status CONFIRMED (chapter 6.14)</td></tr>
+</table>
+
+<h3>12.5 Negative and edge cases to add next</h3>
+<div class="cards">
+<div class="card"><b>🚫 Out of stock</b>mock the product API with <code>stock: 0</code> → button disabled</div>
+<div class="card"><b>💥 Payment declined</b>sandbox decline card → friendly error, no order created</div>
+<div class="card"><b>🔢 Quantity limits</b>0, negative, above max → validation message</div>
+<div class="card"><b>🐢 Slow order API</b>delay the route 5 s → spinner shown, no double order on double click</div>
+<div class="card"><b>📱 Mobile</b>run the same spec in the <code>mobile-chrome</code> project</div>
+<div class="card"><b>♿ Accessibility</b>axe scan on cart and checkout pages</div>
+</div>
+
+<h3>12.6 Quality layers – who checks what</h3>
+<table>
+<tr><th>Layer</th><th>What it proves</th><th>Tool in this book</th></tr>
+<tr><td>UI end-to-end</td><td>Critical user journeys work in real browsers</td><td>Playwright test + page objects</td></tr>
+<tr><td>API</td><td>Contracts, status codes, auth, business rules – fast</td><td>Playwright <code>request</code> (or REST Assured / RestSharp)</td></tr>
+<tr><td>Database</td><td>Data is persisted with the right status and relations</td><td><code>pg</code> client, read-only test user</td></tr>
+<tr><td>Integration</td><td>A UI action triggers the right API call and backend change</td><td><code>waitForResponse</code> + API/DB check</td></tr>
+<tr><td>Non-functional</td><td>Visual, accessibility, cross-browser, basic performance</td><td><code>toHaveScreenshot</code>, axe, projects, k6/JMeter</td></tr>
+</table>
+<div class="box say">"For an e-commerce flow I keep one or two full UI journeys like this for smoke, and push the many combinations – pricing rules, stock, coupons, payment errors – down to API tests and mocks. The UI test proves the wiring, the API and DB checks prove the logic, and the suite stays fast enough to run on every merge request."</div>
+
+<div class="quiz"><div class="qh">Test yourself – chapter 12</div><ol>
+<li>Why do we wait for the <code>POST /api/orders</code> response instead of only checking the confirmation text?</li>
+<li>What does an <code>auto: true</code> fixture do here?</li>
+<li>How would you test "payment declined" without a real card?</li>
+<li>Which validations go to the API layer instead of the UI?</li></ol>
+<div class="ans">1 it proves the order was really created (201) and gives us the order id for DB checks. 2 runs for every test without being requested – here it empties the cart first. 3 the payment provider's sandbox decline card, or mock the payment API with <code>route.fulfill</code>. 4 pricing rules, stock, coupons, quantity limits, error codes – the many combinations.</div></div>

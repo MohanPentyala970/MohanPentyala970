@@ -1,6 +1,8 @@
 
 <!-- ============================================================ -->
-<h2 class="page">7. Parallelism, tags, retries, flaky tests, debugging</h2>
+<h2 class="page" data-n="7">Parallel runs, flaky tests, debugging</h2>
+<div class="opener"><span>⏱ 30 min</span><span>🔥🔥🔥 "how do you handle flaky tests?"</span><span>🕵️ think like a detective</span></div>
+<div class="learn"><ul><li>explain workers, fullyParallel, serial mode and sharding,</li><li>use tags, annotations and steps,</li><li>diagnose a flaky test from its symptom,</li><li>give a mature "flaky test process" answer.</li></ul></div>
 
 <h3>7.1 Parallel execution</h3>
 <ul>
@@ -47,7 +49,18 @@ test.afterAll(async () => {});
 <tr><td>Environment instability</td><td>Health-check in global setup; tag env failures separately from product failures</td></tr>
 <tr><td>Time / timezone / dates</td><td><code>timezoneId</code>, <code>page.clock</code></td></tr>
 </table>
-<p><b>Process answer:</b> "Retries (2 on CI) keep the pipeline green but a test that passes on retry is reported as <i>flaky</i> in the report. I track flaky tests weekly, reproduce with <code>--repeat-each=20 --workers=4</code>, open the trace of the failed attempt, fix the root cause, and quarantine with <code>test.fixme</code> + a ticket if it can't be fixed in the sprint. I never just increase timeouts."</p>
+<h4>Symptom → first place to look</h4>
+<table>
+<tr><th>Symptom in the report</th><th>First check</th></tr>
+<tr><td>Element not found / timeout on locator</td><td>Trace DOM snapshot: is the page in the state you expected? Wrong frame? Text changed?</td></tr>
+<tr><td>Strict mode violation</td><td>Locator matches 2+ elements – add role name, filter or scope to a parent</td></tr>
+<tr><td>"…intercepts pointer events"</td><td>Overlay, spinner, cookie banner, sticky header – wait for it to hide or use <code>addLocatorHandler</code></td></tr>
+<tr><td>Passes locally, fails in CI</td><td>Browser/OS deps, viewport, timezone, env variables, more workers → data collisions</td></tr>
+<tr><td>Fails only in parallel</td><td>Shared account or record – make data unique per test</td></tr>
+<tr><td>Random auth failures</td><td>Expired storageState, session timeout, wrong environment</td></tr>
+<tr><td>Navigation flakiness</td><td>Assert the expected URL or wait for the API response, not <code>networkidle</code></td></tr>
+</table>
+<div class="box say">"Retries (2 on CI) keep the pipeline green but a test that passes on retry is reported as <i>flaky</i> in the report. I track flaky tests weekly, reproduce with <code>--repeat-each=20 --workers=4</code>, open the trace of the failed attempt, fix the root cause, and quarantine with <code>test.fixme</code> + a ticket if it can't be fixed in the sprint. I never just increase timeouts."</div>
 
 <h3>7.5 Debugging toolkit</h3>
 <ul>
@@ -60,7 +73,17 @@ test.afterAll(async () => {});
 </ul>
 
 <!-- ============================================================ -->
-<h2 class="page">8. CI/CD – GitHub Actions, Jenkins, Docker, reporting</h2>
+<div class="quiz"><div class="qh">Test yourself – chapter 7</div><ol>
+<li>Tests inside one file – parallel or serial by default?</li>
+<li>How do you split a suite across 4 CI machines and still get one report?</li>
+<li>What does <code>test.fixme</code> mean, and when do you use it?</li>
+<li>A test passes only on retry. What does the report call it and what do you do next?</li></ol>
+<div class="ans">1 serial (unless <code>fullyParallel</code> or describe mode parallel). 2 <code>--shard=1/4…4/4</code> with the blob reporter, then <code>merge-reports</code>. 3 skip + "needs fixing" – quarantine a known issue with a ticket. 4 "flaky" – reproduce with <code>--repeat-each</code>, open the failed attempt's trace, fix the root cause.</div></div>
+
+<!-- ============================================================ -->
+<h2 class="page" data-n="8">CI/CD – GitHub Actions, Jenkins, Docker, reports</h2>
+<div class="opener"><span>⏱ 25 min</span><span>🔥🔥 "how do your tests run in the pipeline?"</span><span>⚙️ YAML + Jenkinsfile</span></div>
+<div class="box mem"><b>Every pipeline is the same 6 steps:</b> checkout → install Node deps (<code>npm ci</code>) → install browsers → run tests with env + secrets → publish reports/traces (always, even on failure) → notify.</div>
 
 <h3>8.1 GitHub Actions with sharding</h3>
 <div class="file">.github/workflows/playwright.yml</div>
@@ -134,7 +157,7 @@ jobs:
     failure { echo 'Notify team (Slack/Teams/email plugin)' }
   }
 }</pre>
-<p><b>Your resume link:</b> at Nielsen you cut regression time by 80% with Jenkins parallel execution. Be ready to explain the arithmetic with <i>your real numbers</i>, e.g. "400 tests ran serially in ~10 hours; we split them across N parallel nodes, removed hard waits and moved data setup to APIs, and it came down to ~2 hours."</p>
+<div class="box story"><b>80% regression time cut (Nielsen, Jenkins).</b> Be ready to explain the arithmetic with <i>your real numbers</i>, e.g. "400 tests ran serially in ~10 hours; we split them across N parallel nodes, removed hard waits and moved data setup to APIs, and it came down to ~2 hours."</div>
 
 <h3>8.3 Docker</h3>
 <pre>FROM mcr.microsoft.com/playwright:v1.57.0-noble   # browsers + deps pre-installed
@@ -154,10 +177,23 @@ CMD ["npx", "playwright", "test"]
 </ul>
 
 <!-- ============================================================ -->
-<h2 class="page">9. Playwright MCP &amp; AI-assisted test creation</h2>
-<div class="box">This section is your differentiator. Your resume says you tested MCP server integrations (HTTP/SSE and stdio) and used AI agents to automate 110 test cases in 30 days. Expect deep follow-up questions here.</div>
+<div class="quiz"><div class="qh">Test yourself – chapter 8</div><ol>
+<li>Why use the official Playwright Docker image in CI?</li>
+<li>Where do the credentials come from in GitHub Actions and in Jenkins?</li>
+<li>Why <code>if: ${{ !cancelled() }}</code> / <code>post { always }</code> on the report step?</li></ol>
+<div class="ans">1 browsers and OS dependencies are pre-installed and match the Playwright version. 2 GitHub Secrets / Jenkins credentials store, injected as environment variables. 3 the report is needed most when tests fail.</div></div>
+
+<!-- ============================================================ -->
+<h2 data-n="9">Playwright MCP &amp; AI-assisted test creation</h2>
+<div class="opener"><span>⏱ 40 min</span><span>🔥🔥🔥 your differentiator for AI-QE roles</span><span>🤖 expect deep follow-ups</span></div>
+<div class="box story">This section is your differentiator. Your resume says you tested MCP server integrations (HTTP/SSE and stdio) and used AI agents to automate 110 test cases in 30 days. Expect deep follow-up questions here.</div>
 
 <h3>9.1 What is MCP?</h3>
+<div class="flow">
+  <div class="node">Host<br><small>VS Code + Copilot · Claude Code</small></div><div class="arrow">⇄<br><small>MCP client</small></div>
+  <div class="node">MCP server<br><small>@playwright/mcp</small></div><div class="arrow">⇄<br><small>Playwright API</small></div>
+  <div class="node">Browser<br><small>real Chromium</small></div>
+</div>
 <p><b>Model Context Protocol (MCP)</b> is an open protocol (introduced by Anthropic in Nov 2024, now adopted by OpenAI, Google, Microsoft and others) that standardises how AI applications connect to external tools and data. Think of it as "USB-C for AI tools": build a tool server once, and any MCP-capable client (Claude, VS Code GitHub Copilot, Cursor, Claude Code…) can use it.</p>
 <ul>
 <li><b>Host</b> – the AI application (VS Code + Copilot, Claude Desktop, Claude Code).</li>
@@ -210,7 +246,7 @@ npx @playwright/mcp@latest --storage-state .auth/user.json   # start logged in</
 <li>It <b>runs</b> the test, reads failures (error + trace), and fixes locators or waits.</li>
 <li>A human (you) <b>reviews</b>: assertions are meaningful, no hard waits, data is independent, the test really checks the requirement. Then commit via PR.</li>
 </ol>
-<div class="box say">"I used AI agents with Playwright MCP mainly for the repetitive part – exploring screens, generating page objects and first drafts of specs that follow our framework rules. My time went into designing the scenarios, reviewing the generated assertions and fixing edge cases. That's how I automated 110 test cases in 30 days. The key lesson: the agent is only as good as the context you give it – a clear instructions file with our locator strategy and fixture conventions improved first-pass quality a lot, and code review stayed mandatory."</div>
+<div class="box story">"I used AI agents with Playwright MCP mainly for the repetitive part – exploring screens, generating page objects and first drafts of specs that follow our framework rules. My time went into designing the scenarios, reviewing the generated assertions and fixing edge cases. That's how I automated 110 test cases in 30 days. The key lesson: the agent is only as good as the context you give it – a clear instructions file with our locator strategy and fixture conventions improved first-pass quality a lot, and code review stayed mandatory."</div>
 
 <h3>9.4 Playwright Test Agents (v1.56+)</h3>
 <p>Playwright ships three agent definitions, generated with <code>npx playwright init-agents --loop=vscode</code> (also <code>--loop=claude</code>, <code>--loop=opencode</code>):</p>
@@ -246,3 +282,10 @@ npx @playwright/mcp@latest --storage-state .auth/user.json   # start logged in</
 <div class="a">Headless mode (<code>--headless</code>), isolated profile (<code>--isolated</code>), start as HTTP server with <code>--port</code> if the agent runs elsewhere, provide auth via <code>--storage-state</code>, and restrict allowed origins so the agent can't browse anywhere.</div></div>
 <div class="qa"><div class="q">How would you test an AI agent that writes Playwright tests?</div>
 <div class="a">Build an eval set of user stories with expected scenarios. Score outputs on: does the code compile and pass, does it fail when the feature is broken, locator quality (role/label vs CSS), coverage of positive/negative cases, adherence to framework conventions. Use deterministic checks (tsc, eslint, test run) plus an LLM-as-judge rubric in Promptfoo/DeepEval, and compare models/versions against a baseline – exactly the release-eval approach I built.</div></div>
+<div class="quiz"><div class="qh">Test yourself – chapter 9</div><ol>
+<li>Name MCP's three roles and three server capabilities.</li>
+<li>Which two transports exist today, and which one is deprecated?</li>
+<li>Why does Playwright MCP prefer accessibility snapshots to screenshots?</li>
+<li>What do the Planner, Generator and Healer agents do?</li>
+<li>Two risks of AI-generated tests and how you control them.</li></ol>
+<div class="ans">1 host, client, server; tools, resources, prompts. 2 stdio and Streamable HTTP; HTTP+SSE is deprecated. 3 structured roles/names/refs – precise, fast, cheap in tokens, no vision model, pushes toward role locators. 4 plan scenarios in Markdown → generate test files → fix failing tests. 5 weak assertions, copying buggy behaviour, brittle locators – instructions file, mandatory review, prove the test fails when the feature breaks.</div></div>

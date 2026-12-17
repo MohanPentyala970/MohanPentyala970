@@ -1,38 +1,52 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Playwright + TypeScript + Playwright MCP – Interview Prep</title>
-<link rel="stylesheet" href="style.css"></head><body>
+<link rel="stylesheet" href="vivid.css"></head><body>
 
-<h1>Playwright + TypeScript + Playwright MCP</h1>
-<div class="subtitle">Interview preparation book · written from a senior QE architect's view · tuned to Mohan's resume (AI QE / SDET Lead, 13+ yrs)</div>
+<div class="cover">
+<div class="kicker">Interview prep book · 01</div>
+<h1>Playwright<br><em style="font-style:normal;color:#5eead4">+ TypeScript</em> <em style="font-style:normal;color:#f0abfc">+ MCP</em></h1>
+<div class="lead">From "how does Playwright work inside?" to "explain your framework" – the theory, the code, the scenarios and the answers, written from a senior QE architect's view and tied to your own resume stories.</div>
+<div class="chips"><span>🎭 Playwright Test</span><span>🟦 TypeScript</span><span>🤖 Playwright MCP</span><span>🧪 Test design</span><span>⚙️ Jenkins · GitHub Actions</span><span>🎤 85+ questions with answers</span></div>
+<div class="tiles">
+<div class="tile"><div class="e">📖</div><b>Theory first</b><small>Architecture, one click step by step, Selenium vs Playwright</small></div>
+<div class="tile"><div class="e">🏗️</div><b>Framework</b><small>Folder structure + full code: config, pages, fixtures, auth, API, data</small></div>
+<div class="tile"><div class="e">🔐</div><b>Login scenario</b><small>25 test cases + the complete automated spec (UI + API)</small></div>
+<div class="tile"><div class="e">🧩</div><b>Scenario programs</b><small>Frames, tabs, uploads, dialogs, tables, mocking, DB checks</small></div>
+<div class="tile"><div class="e">🤖</div><b>Playwright MCP</b><small>AI agents, Planner/Generator/Healer, testing an MCP server</small></div>
+<div class="tile"><div class="e">🛒</div><b>Capstone project</b><small>E-commerce journey end to end – build it yourself</small></div>
+</div>
+<div class="road"><span>📖 Part A theory</span><i>➜</i><span>🧠 Concepts</span><i>➜</i><span>🏗️ Framework</span><i>➜</i><span>🧩 Scenarios</span><i>➜</i><span>🤖 MCP</span><i>➜</i><span>🎤 Q&amp;A</span><i>➜</i><span>⚡ 15-min revision</span></div>
+<div class="by">Prepared for Mohan Pentyala · QE Automation / AI QE · 13+ years · Examples use a demo app and synthetic test data – adapt locators to the real application.</div>
+</div>
 
-<div class="box"><b>How to use this book.</b> Start with <b>Part A (theory)</b> – it explains what Playwright is, how it works inside, and why it beats older tools; read it like a story. Then <b>Part B</b>: sections 1–4 (concepts + framework); type out the code in sections 4 and 5 once yourself – interviewers often ask you to write a Page Object or a login test live. Sections 9–11 are Q&amp;A: read them aloud. Section 12 is your 15-minute revision before the call.</div>
-
-<h3>Contents</h3>
-<p><b>Part A – Theory</b></p>
-<ul class="toc">
-<li>A.1 What is Playwright · A.2 Why it was created · A.3 How it works (architecture)</li>
-<li>A.4 What happens inside one click · A.5 How a test run works · A.6 Mini glossary</li>
-<li>A.7 Advantages · A.8 Limitations · A.9 Selenium vs Playwright · A.10 Talking points</li>
-</ul>
-<p><b>Part B – Hands-on &amp; interview</b></p>
-<ol class="toc">
-<li>Playwright in 2 minutes – what to say first</li>
-<li>Core concepts in practice (hierarchy, locators, auto-wait, assertions, timeouts)</li>
-<li>Setup &amp; command cheat sheet</li>
-<li>Framework design – folder structure + full code (config, pages, fixtures, auth, API, data)</li>
-<li>Login scenario – test case design + complete automated tests</li>
-<li>Scenario programs – frames, tabs, upload/download, dialogs, network mocking, tables, API+UI, visual, accessibility…</li>
-<li>Parallel run, retries, tags, sharding, flaky tests, debugging</li>
-<li>CI/CD – GitHub Actions, Jenkins, Docker, reporting</li>
-<li>Playwright MCP &amp; AI-assisted test creation (Planner/Generator/Healer agents)</li>
-<li>Interview Q&amp;A – basic → architect level (50+ questions)</li>
-<li>TypeScript essentials + coding programs asked in QE interviews</li>
-<li>Last-15-minutes revision sheet + questions to ask the interviewer</li>
-</ol>
-
+<h1>What's inside</h1>
+<div class="box go"><b>How to read this book without falling asleep:</b> every chapter starts with a coloured banner, the time it takes and how often it's asked (🔥🔥🔥 = almost every interview). Read <b>Part A</b> like a story. In Part B, <b>type the code</b> in chapters 4, 5 and 12 yourself – interviewers often ask for a Page Object or a login test live. Finish every chapter with its <b>✅ Test yourself</b> box: if you can answer without looking, move on. Chapter 13 is your 15-minute revision just before the call.</div>
+<div class="box mem"><b>Colour code of the call-outs:</b> 💡 tip · ⚠️ trap interviewers like · 🎤 say this in the interview · 🏆 your resume story · 🧠 memory trick · 🤓 did-you-know.</div>
+<div class="toc-grid">
+<div class="toc-item t1"><div class="n">A</div><div><b>Theory: understand Playwright</b><small>What it is · why it exists · architecture · one click inside · runner · advantages · limits · Selenium vs Playwright</small></div></div>
+<div class="toc-item t2"><div class="n">1</div><div><b>Playwright in 2 minutes</b><small>The opening answer + 8 selling points</small></div></div>
+<div class="toc-item t3"><div class="n">2</div><div><b>Core concepts in practice</b><small>Hierarchy · locators · auto-wait · assertions · timeouts</small></div></div>
+<div class="toc-item t4"><div class="n">3</div><div><b>Setup &amp; command cheat sheet</b><small>Install · run · debug · reporters · CLI options</small></div></div>
+<div class="toc-item t5"><div class="n">4</div><div><b>Framework design + full code</b><small>Folder structure · config · BasePage · fixtures · auth · API · data</small></div></div>
+<div class="toc-item t6"><div class="n">5</div><div><b>Login scenario</b><small>25 test cases · complete UI spec · API-level tests</small></div></div>
+<div class="toc-item t7"><div class="n">6</div><div><b>Scenario programs</b><small>Dropdowns · frames · tabs · dialogs · files · network · tables · DB · devices</small></div></div>
+<div class="toc-item t8"><div class="n">7</div><div><b>Parallel, flaky tests, debugging</b><small>Workers · tags · hooks · flaky causes · symptom → first check</small></div></div>
+<div class="toc-item t1"><div class="n">8</div><div><b>CI/CD</b><small>GitHub Actions sharding · Jenkins · Docker · reports</small></div></div>
+<div class="toc-item t2"><div class="n">9</div><div><b>Playwright MCP &amp; AI</b><small>MCP basics · tools · test agents · testing an MCP server · Q&amp;A</small></div></div>
+<div class="toc-item t3"><div class="n">10</div><div><b>Interview Q&amp;A</b><small>🟢 basics · 🟡 intermediate · 🔴 architect</small></div></div>
+<div class="toc-item t4"><div class="n">11</div><div><b>TypeScript + coding programs</b><small>TS concepts · 14 programs · live-coding tasks</small></div></div>
+<div class="toc-item t5"><div class="n">12</div><div><b>Capstone: e-commerce project</b><small>Pages · spec · validations · quality layers</small></div></div>
+<div class="toc-item t6"><div class="n">13</div><div><b>Revision + 30-day plan</b><small>15-min sheet · stories · self-check · practice plan</small></div></div>
+</div>
 
 <!-- ============================================================ -->
-<h2 class="page">Part A – Theory: understand Playwright first</h2>
+<section class="ch t1"><h2 class="page" data-n="A">Theory – understand Playwright first</h2>
+<div class="opener"><span>⏱ 35 min</span><span>🔥🔥🔥 asked in every interview</span><span>📖 read it like a story</span></div>
+<div class="learn"><ul>
+<li>explain what Playwright is and why Microsoft built it,</li>
+<li>draw its architecture and say why it is faster and less flaky than Selenium,</li>
+<li>walk through what happens inside one <code>click()</code>,</li>
+<li>give an honest "Selenium or Playwright?" answer.</li></ul></div>
 <p class="muted">Read this part like a short story. It explains what Playwright is, how it works inside, and why companies move to it from Selenium. Once this is clear, the code and keywords in Part B are easy to remember, because you will know <i>why</i> each one exists.</p>
 
 <h3>A.1 What is Playwright? (in plain words)</h3>
@@ -48,6 +62,8 @@
 <li>Languages: <b>TypeScript/JavaScript</b> (main, full feature set), Python, Java, .NET.</li>
 <li>What you can test with it: UI end-to-end, <b>REST APIs</b>, visual (screenshot comparison), accessibility, mobile web (emulation), components – and now <b>AI agents can drive it</b> through Playwright MCP.</li>
 </ul>
+
+<div class="box fact"><b>Did you know?</b> The name is a theatre pun: a playwright writes the script and the actors – here, the browsers – perform it. That's why the logo is a pair of theatre masks 🎭.</div>
 
 <h3>A.2 Why Playwright was created – the problems it solves</h3>
 <p>Modern web apps (React, Angular, Vue single-page apps) load data in the background, re-render parts of the page and open popups and iframes. Older tools were designed for a simpler web, so testers faced:</p>
@@ -93,7 +109,7 @@
 <li>It is <b>request–response only</b>: the browser cannot tell Selenium "the element appeared" – Selenium has to ask again and again (implicit/explicit waits poll).</li>
 <li>Selenium 4 added CDP access and WebDriver BiDi (bi-directional) is coming to close this gap – good point to mention, it shows you follow the industry.</li>
 </ul>
-<div class="box"><b>Easy analogy:</b> Selenium is like sending a letter for every instruction and waiting for the reply. Playwright is like being on a phone call with the browser – you talk continuously and the browser can tell you the moment something happens.</div>
+<div class="box mem"><b>Easy analogy:</b> Selenium is like sending a letter for every instruction and waiting for the reply. Playwright is like being on a phone call with the browser – you talk continuously and the browser can tell you the moment something happens.</div>
 
 <h3>A.4 What happens inside one click</h3>
 <p>Take <code>await page.getByRole('button', { name: 'Login' }).click();</code></p>
@@ -105,6 +121,7 @@
 <li><b>Click like a real user</b> – real mouse events (move, down, up) at the element's centre, through the browser protocol – not a JavaScript <code>element.click()</code>.</li>
 <li>Then <code>await expect(page).toHaveURL(/dashboard/)</code> keeps <b>re-checking</b> until the URL matches or 5 seconds pass.</li>
 </ol>
+<div class="box mem"><b>Memory trick for the actionability checks – "A Very Stable Robot Enters":</b> <b>A</b>ttached · <b>V</b>isible · <b>S</b>table · <b>R</b>eceives events · <b>E</b>nabled (+ editable for <code>fill</code>).</div>
 <p><b>Same click in Selenium:</b> <code>findElement</code> once → if not yet in DOM: <i>NoSuchElementException</i> (unless you added a wait) → if hidden or covered: <i>ElementNotInteractable / ElementClickIntercepted</i> → if the page re-rendered after you found it: <i>StaleElementReferenceException</i>. Playwright's steps 1–3 remove all three of these.</p>
 
 <h3>A.5 How a test run works (the runner)</h3>
@@ -211,18 +228,28 @@
 <div class="box say"><b>Model answer – "Selenium or Playwright, which is better?"</b><br>"Both are good; it depends on the context. For a new web project I prefer Playwright – auto-waiting and retrying assertions remove most flakiness, a browser context per test gives isolation in milliseconds, and parallel run, reports, traces, API testing and network mocking are built in, so the framework is smaller and faster. Selenium still makes sense when there is a mature suite, a Java-only team standard, real Safari or Appium needs. I've built frameworks in both – Selenium with C# and Java, and Playwright with TypeScript – so I choose based on the project, not the hype."</div>
 
 <h3>A.10 Interesting facts – nice talking points</h3>
-<ul>
+<div class="box fact"><ul style="margin:0">
 <li>The Playwright team was the original <b>Puppeteer</b> team – that's why the APIs look similar.</li>
 <li>Playwright ships <b>patched Firefox and WebKit</b> builds so it can control them as deeply as Chrome.</li>
 <li>With <code>getByRole</code>, the locators you write are the same ones a screen reader uses – good tests and better accessibility at the same time.</li>
 <li>Playwright MCP gives AI agents the same accessibility tree – so AI-generated tests also tend to use stable, role-based locators.</li>
-</ul>
+</ul></div>
 
-<div class="box"><b>Now you have the theory.</b> Part B below is the hands-on and interview part: what to say first, concepts with code, the framework, scenarios, CI/CD, MCP and Q&amp;A.</div>
+<div class="quiz"><div class="qh">Test yourself – Part A</div><ol>
+<li>Which protocol does Playwright use to talk to Chromium, and why is one persistent connection faster than WebDriver's HTTP calls?</li>
+<li>Name the five actionability checks before a click.</li>
+<li>Why can a Playwright locator never become "stale"?</li>
+<li>What is a browser context and why is a new one per test cheap?</li>
+<li>Give two honest limitations of Playwright.</li>
+<li>When would you still choose Selenium?</li></ol>
+<div class="ans">1 CDP over a WebSocket – events are pushed, no new HTTP request per command. 2 attached, visible, stable, receives events, enabled. 3 it is a recipe resolved fresh on every action. 4 an isolated incognito-like session inside an already running browser – milliseconds, not seconds. 5 no native mobile apps; WebKit ≠ real Safari (also: no IE, full runner only in TS/JS). 6 mature Selenium suite with good ROI, Java-only standard + Grid, real Safari/Appium needs.</div></div>
 
-<h2 class="page" style="font-size:18pt">Part B – Hands-on &amp; interview</h2>
+</section>
+<section class="ch t7"><h2 class="page part">🛠️ Part B – Hands-on &amp; interview</h2>
 <!-- ============================================================ -->
-<h2>1. Playwright in 2 minutes – what to say first</h2>
+</section>
+<section class="ch t2"><h2 data-n="1">Playwright in 2 minutes – what to say first</h2>
+<div class="opener"><span>⏱ 10 min</span><span>🔥🔥🔥 the opening question</span><span>🎤 learn the answer by heart</span></div>
 <p>When an interviewer says <i>"Tell me about Playwright"</i> or <i>"Why Playwright?"</i>, answer in this order: <b>what it is → why it is better → how you used it.</b></p>
 <div class="box say">"Playwright is an open-source end-to-end testing framework from Microsoft. One API drives Chromium, Firefox and WebKit, in TypeScript, JavaScript, Python, Java or .NET. It talks to the browser over a single WebSocket connection (CDP for Chromium and Playwright's own protocols for Firefox and WebKit) instead of the HTTP-per-command WebDriver protocol, so it is fast. Its biggest strengths are <b>auto-waiting</b> and <b>web-first assertions</b> that remove most flakiness, <b>browser contexts</b> that give every test a clean, isolated session in milliseconds, built-in <b>parallelism</b>, <b>API testing</b>, <b>network mocking</b> and the <b>Trace Viewer</b> for debugging. In my last project I automated 110 test cases in 30 days with Playwright and TypeScript, using a Page Object + fixtures framework, and I used AI agents through Playwright MCP to speed up script creation."</div>
 
@@ -238,9 +265,13 @@
 <tr><td>API testing</td><td><code>request</code> fixture for REST calls – use for setup data or pure API suites.</td></tr>
 <tr><td>Tooling</td><td>Codegen, UI mode, Inspector/debug, Trace Viewer, HTML report, VS Code extension, MCP server and test agents for AI.</td></tr>
 </table>
+<div class="box mem"><b>Remember the 8 with "WAC-C-R-N-A-T":</b> <b>W</b>aits (auto) · <b>A</b>ssertions (web-first) · <b>C</b>ontexts · <b>C</b>ross-browser · <b>R</b>unner · <b>N</b>etwork · <b>A</b>PI · <b>T</b>ooling. Say it as "wacker, not": <i>WAC-CR-NAT</i>.</div>
 
 <!-- ============================================================ -->
-<h2 class="page">2. Core concepts in practice</h2>
+</section>
+<section class="ch t3"><h2 class="page" data-n="2">Core concepts in practice</h2>
+<div class="opener"><span>⏱ 30 min</span><span>🔥🔥🔥 locators &amp; waits are asked everywhere</span><span>⌨️ type the snippets</span></div>
+<div class="learn"><ul><li>pick the right locator and defend the choice,</li><li>explain auto-wait and web-first assertions with an example,</li><li>spot the classic "read once" flaky assertion,</li><li>quote the default timeouts.</li></ul></div>
 <h3>2.1 Object hierarchy</h3>
 <pre>Browser                 <span class="c">// one Chromium / Firefox / WebKit process</span>
  └── BrowserContext     <span class="c">// isolated session: cookies, localStorage, permissions</span>
@@ -259,6 +290,7 @@
 <h3>2.2 Locators – the most asked topic</h3>
 <p>A <b>Locator</b> is a lazy description of how to find an element. It is resolved fresh every time you act on it, so it never goes "stale" like a Selenium <code>WebElement</code>.</p>
 <p><b>Recommended priority</b> (user-facing first, implementation details last):</p>
+<div class="box mem"><b>Think like a user:</b> what would a screen reader announce? → <b>role + name</b>. What label do they read? → <b>label</b>. What text do they see? → <b>text</b>. Only then a developer hook → <b>test id</b>. CSS and XPath come last because users never see them.</div>
 <pre>page.getByRole('button', { name: 'Sign in' })   <span class="c">// 1. role + accessible name – best</span>
 page.getByLabel('Email')                        <span class="c">// 2. form fields by label</span>
 page.getByPlaceholder('Search products')
@@ -326,9 +358,18 @@ await expect(async () => {
 <tr><td>Navigation timeout</td><td>none (bounded by test)</td><td><code>use: { navigationTimeout }</code></td></tr>
 <tr><td>Global timeout</td><td>none</td><td><code>globalTimeout</code> – whole run</td></tr>
 </table>
+<div class="quiz"><div class="qh">Test yourself – chapter 2</div><ol>
+<li>Order these locators from best to worst: CSS, getByTestId, getByRole, XPath, getByLabel.</li>
+<li>What is a strict mode violation, and what is the <i>wrong</i> way to fix it?</li>
+<li>Why is <code>expect(await loc.textContent()).toBe('Saved')</code> flaky? Write the fix.</li>
+<li>Which assertion polls a backend value until it changes?</li>
+<li>Default test timeout and expect timeout?</li></ol>
+<div class="ans">1 getByRole → getByLabel → getByTestId → CSS → XPath. 2 the locator matched more than one element for an action; wrong fix = adding <code>.first()</code> everywhere – make it specific instead. 3 it reads once and never retries – <code>await expect(loc).toHaveText('Saved')</code>. 4 <code>expect.poll(...)</code> (or <code>expect(...).toPass()</code>). 5 30 s and 5 s.</div></div>
 
 <!-- ============================================================ -->
-<h2>3. Setup &amp; command cheat sheet</h2>
+</section>
+<section class="ch t4"><h2 class="page" data-n="3">Setup &amp; command cheat sheet</h2>
+<div class="opener"><span>⏱ 10 min</span><span>🔥🔥 "how do you run only smoke tests?"</span><span>📌 keep this page handy</span></div>
 <pre>npm init playwright@latest          <span class="c"># scaffolds config, example tests, GitHub workflow</span>
 npx playwright install --with-deps  <span class="c"># browsers + OS dependencies</span>
 
@@ -348,8 +389,38 @@ npx playwright show-report                  <span class="c"># open HTML report</
 npx playwright show-trace trace.zip         <span class="c"># Trace Viewer</span>
 npx playwright init-agents --loop=vscode    <span class="c"># AI test agents (planner/generator/healer)</span></pre>
 
+<h3>Reporters at a glance</h3>
+<table>
+<tr><th>Reporter</th><th>What you get</th><th>Use it for</th></tr>
+<tr><td>list / line / dot</td><td>Terminal output – detailed / one line / one dot per test</td><td>Local runs, CI logs</td></tr>
+<tr><td>html</td><td>Interactive report with traces, screenshots, video, retries marked "flaky"</td><td>Everyone – the default report</td></tr>
+<tr><td>junit</td><td>XML file</td><td>Jenkins, Azure DevOps, GitLab test tabs</td></tr>
+<tr><td>json</td><td>Machine-readable results</td><td>Dashboards, custom scripts</td></tr>
+<tr><td>blob</td><td>Raw results per shard</td><td><code>merge-reports</code> after sharding</td></tr>
+<tr><td>github</td><td>Annotations on the PR</td><td>GitHub Actions</td></tr>
+</table>
+<pre>reporter: [['list'], ['html', { open: 'never' }], ['junit', { outputFile: 'test-results/junit.xml' }]]</pre>
+
+<div class="quiz"><div class="qh">Test yourself – chapter 3</div><ol>
+<li>Run only tests tagged <code>@smoke</code> on Firefox, headed.</li>
+<li>Re-run just the tests that failed last time.</li>
+<li>Run each test 10 times to hunt a flaky one.</li>
+<li>Which reporter do you give Jenkins?</li></ol>
+<div class="ans">1 <code>npx playwright test --grep @smoke --project=firefox --headed</code>. 2 <code>--last-failed</code>. 3 <code>--repeat-each=10</code>. 4 <code>junit</code> (plus the HTML report published as an artifact).</div></div>
+
 <!-- ============================================================ -->
-<h2 class="page">4. Framework design – structure + full code</h2>
+</section>
+<section class="ch t5"><h2 class="page" data-n="4">Framework design – structure + full code</h2>
+<div class="opener"><span>⏱ 60 min</span><span>🔥🔥🔥 "explain your framework" – every interview</span><span>⌨️ type it once yourself</span></div>
+<div class="learn"><ul><li>draw the folder structure from memory,</li><li>give the 90-second framework answer layer by layer,</li><li>write a Page Object, a custom fixture and the auth setup live,</li><li>explain why fixtures beat beforeEach.</li></ul></div>
+<div class="cards three">
+<div class="card"><div class="e">⚙️</div><b>Config</b>projects, retries, reporters, baseURL from env</div>
+<div class="card"><div class="e">📄</div><b>Pages</b>locators once + business methods</div>
+<div class="card"><div class="e">🧩</div><b>Fixtures</b>inject pages, API clients, test users</div>
+<div class="card"><div class="e">🔌</div><b>API layer</b>create &amp; clean data fast</div>
+<div class="card"><div class="e">🎲</div><b>Data</b>static per env + unique factory data</div>
+<div class="card"><div class="e">🚦</div><b>Tests + CI</b>tags, parallel, sharding, reports</div>
+</div>
 <p>"<b>Explain your framework</b>" is asked in almost every interview. Draw this structure (or describe it), then explain the layers. Keep the answer to about 90 seconds.</p>
 
 <h3>4.1 Folder structure</h3>
@@ -517,7 +588,7 @@ export class DashboardPage extends BasePage {
   }
 }</pre>
 
-<div class="box"><b>Design decisions to mention:</b> (1) Locators are defined once in the constructor – a UI change is fixed in one place. (2) Methods describe <i>business actions</i>, not clicks. (3) Page objects do not hold assertions except "page loaded" checks – tests stay readable and the page object stays reusable for positive and negative tests. (4) Composition over deep inheritance: shared widgets (header, date picker, grid) are component classes.</div>
+<div class="box mem"><b>Design decisions to mention:</b> (1) Locators are defined once in the constructor – a UI change is fixed in one place. (2) Methods describe <i>business actions</i>, not clicks. (3) Page objects do not hold assertions except "page loaded" checks – tests stay readable and the page object stays reusable for positive and negative tests. (4) Composition over deep inheritance: shared widgets (header, date picker, grid) are component classes.</div>
 
 <h3>4.5 Custom fixtures – the heart of a Playwright framework</h3>
 <div class="file">src/fixtures/test.ts</div>
@@ -613,13 +684,43 @@ export function newUser(overrides: Partial&lt;User> = {}): User {
     ...overrides,
   };
 }</pre>
-<p>Never hard-code secrets in the repo: real credentials come from <code>process.env</code>, filled by CI secrets (GitHub Secrets / Jenkins credentials).</p>
+<div class="box warn"><b>Never hard-code secrets in the repo:</b> real credentials come from <code>process.env</code>, filled by CI secrets (GitHub Secrets / Jenkins credentials). Add <code>.env</code>, <code>.auth/</code>, <code>playwright-report/</code> and <code>test-results/</code> to <code>.gitignore</code> – storageState files contain live session tokens.</div>
+
+<h3>4.9 Environment loader that fails fast</h3>
+<div class="file">src/utils/env.ts</div>
+<pre>import 'dotenv/config';
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name} – check .env or CI secrets`);
+  return value;
+}
+
+export const env = {
+  baseUrl: required('BASE_URL'),
+  apiUrl: required('API_URL'),
+  user: required('APP_USER'),
+  pass: required('APP_PASS'),
+};</pre>
+<p>A missing variable now fails in the first second with a clear message instead of 50 tests timing out on a blank URL.</p>
+
+<div class="quiz"><div class="qh">Test yourself – chapter 4</div><ol>
+<li>Name the layers of your framework in order.</li>
+<li>Why do page objects usually <i>not</i> contain assertions?</li>
+<li>Three reasons fixtures are better than beforeEach/afterEach.</li>
+<li>How do login tests avoid reusing the saved session?</li>
+<li>How do you make test data safe for parallel runs?</li></ol>
+<div class="ans">1 config → pages/components → API clients → fixtures → data factory → tests → CI. 2 so the same page object serves positive and negative tests and tests stay readable. 3 lazy (only when requested), setup + teardown together, composable, test/worker scope. 4 a "logged-out" project with an empty storageState. 5 unique data per test from a factory, created and deleted through the API in a fixture.</div></div>
 
 <!-- ============================================================ -->
-<h2 class="page">5. Login scenario – test design + automation</h2>
+</section>
+<section class="ch t6"><h2 class="page" data-n="5">Login scenario – test design + automation</h2>
+<div class="opener"><span>⏱ 40 min</span><span>🔥🔥🔥 "write test cases for a login page"</span><span>🧪 test design + code</span></div>
+<div class="learn"><ul><li>answer a scenario question in a structured, senior way,</li><li>list 25 login test cases by category in one go,</li><li>decide which ones belong at UI and which at API level,</li><li>write the complete login spec with data-driven negatives.</li></ul></div>
 <p>"<b>Write test cases for a login page</b>" is the most common scenario question. A senior answer is structured by category, then you say which ones you'd automate and at which layer (UI / API / unit).</p>
 
 <h3>5.1 How to answer (structure)</h3>
+<div class="box mem"><b>"C-L-P-L" = Clarify · List · Prioritise · Layer.</b> Use the same four steps for <i>any</i> scenario question: search box, cart, payment, file upload, forgot password.</div>
 <ol>
 <li>Clarify requirements first: login by email or username? Password rules? Lockout after N attempts? Remember me? SSO / MFA / OTP? Session timeout?</li>
 <li>List test cases by category: functional positive, negative, boundary, UI/usability, security, session, accessibility, compatibility, performance.</li>
@@ -736,6 +837,8 @@ test('protected page redirects to login', async ({ browser }) => {
   await context.close();
 });</pre>
 
+<div class="box say">"I'd automate the valid login, the Enter-key login and the main negative messages at UI level, and push the rules – case sensitivity, boundaries, lockout, injection – to the API layer, where they run in milliseconds. One or two UI tests prove the wiring; the API tests prove the logic."</div>
+
 <h3>5.4 Same login at API level (fast negative coverage)</h3>
 <div class="file">tests/api/auth.api.spec.ts</div>
 <pre>import { test, expect } from '@playwright/test';
@@ -764,8 +867,19 @@ for (const [title, payload, status] of [
   });
 }</pre>
 
+<div class="quiz"><div class="qh">Test yourself – chapter 5</div><ol>
+<li>Which questions do you ask before writing login test cases?</li>
+<li>Why should "wrong password" and "unknown email" show the same message?</li>
+<li>How do you test session timeout without waiting 30 minutes?</li>
+<li>How do you test the "auth service is down" case?</li></ol>
+<div class="ans">1 email or username, password rules, lockout, remember me, SSO/MFA/OTP, session timeout. 2 to avoid user enumeration (a security issue). 3 <code>page.clock.install()</code> + <code>fastForward('31:00')</code>. 4 mock the login API with <code>page.route(...).fulfill({ status: 500 })</code> and assert the friendly error.</div></div>
+
 <!-- ============================================================ -->
-<h2 class="page">6. Scenario programs (frequently asked "how do you handle…")</h2>
+</section>
+<section class="ch t7"><h2 class="page" data-n="6">Scenario programs – "how do you handle…?"</h2>
+<div class="opener"><span>⏱ 60 min</span><span>🔥🔥🔥 live-coding favourites</span><span>🧩 15 mini programs</span></div>
+<div class="learn"><ul><li>handle frames, tabs, dialogs, uploads and downloads without any "switchTo",</li><li>mock, block, slow down and modify network calls,</li><li>verify tables, two-user flows, visual and accessibility checks,</li><li>validate the database after a UI action.</li></ul></div>
+<div class="box mem"><b>The golden rule for events – "listen before you click":</b> popup, download, file chooser, response and dialog are all <i>events</i>. Start waiting (<code>waitForEvent</code> / <code>waitForResponse</code> / <code>page.once('dialog')</code>) <b>before</b> the click that triggers them, then <code>await</code> the promise.</div>
 
 <h3>6.1 Dropdowns, checkboxes, radio</h3>
 <pre>await page.getByLabel('Country').selectOption('India');                <span class="c">// by value or label</span>
@@ -952,9 +1066,69 @@ await page.getByTestId('chart').screenshot({ path: 'chart.png' });</pre>
 <li><b>TOTP (authenticator app)</b>: generate the code in the test from the shared secret with a library like <code>otplib</code>.</li>
 <li>Best: authenticate once (setup project) and reuse <code>storageState</code>, so MFA happens once per run.</li>
 </ul>
+<div class="box warn"><b>Trap:</b> never say "I'd automate the CAPTCHA". The right answer is that test environments disable it or use test keys – it shows you understand why it exists.</div>
+
+<h3>6.14 Database validation after a UI action</h3>
+<p>Playwright has no database driver – use the Node client for your DB (<code>pg</code> for PostgreSQL, <code>mysql2</code>, <code>mssql</code>) and only against a test database with read-only credentials.</p>
+<pre>npm install pg &amp;&amp; npm install --save-dev @types/pg</pre>
+<div class="file">src/db/db.ts</div>
+<pre>import { Client } from 'pg';
+
+export async function queryOne&lt;T>(sql: string, params: unknown[]): Promise&lt;T | undefined> {
+  const client = new Client({
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+    port: Number(process.env.DB_PORT ?? 5432),
+  });
+  await client.connect();
+  try {
+    const result = await client.query(sql, params);   <span class="c">// parameterised – never build SQL with string concatenation</span>
+    return result.rows[0] as T | undefined;
+  } finally {
+    await client.end();
+  }
+}</pre>
+<div class="file">tests/e2e/order-db.spec.ts</div>
+<pre>import { test, expect } from '../../src/fixtures/test';
+import { queryOne } from '../../src/db/db';
+
+test('placed order is saved as CONFIRMED', async ({ page }) => {
+  await page.goto('/checkout');
+  const resp = page.waitForResponse((r) => r.url().includes('/api/orders') &amp;&amp; r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Place order' }).click();
+  const { id } = await (await resp).json();
+
+  await expect.poll(async () =>
+    (await queryOne&lt;{ status: string }>('SELECT status FROM orders WHERE order_id = $1', [id]))?.status,
+    { timeout: 15_000 }).toBe('CONFIRMED');                 <span class="c">// DB is updated asynchronously</span>
+});</pre>
+<div class="box"><b>Say why:</b> UI shows what the user sees; the DB check proves the data was really persisted with the right status. Use <code>expect.poll</code> because the backend may update the row a moment later. For many DB tests, make the client a <b>worker-scoped fixture</b> so each worker opens one connection.</div>
+
+<h3>6.15 Devices, permissions, colour scheme, keyboard</h3>
+<pre>await page.setViewportSize({ width: 1280, height: 800 });
+await page.context().grantPermissions(['geolocation', 'notifications']);
+await page.emulateMedia({ colorScheme: 'dark' });       <span class="c">// dark-mode screenshot tests</span>
+await page.emulateMedia({ media: 'print' });            <span class="c">// print stylesheet / invoice PDF view</span>
+await page.keyboard.press('Control+A');
+await page.mouse.move(300, 200);  await page.mouse.click(300, 200);
+const [title, url] = await Promise.all([page.title(), page.url()]);</pre>
+<p>Use raw mouse/keyboard and <code>evaluate</code> only when a locator action can't do it (canvas, drawing, games) – locator actions auto-wait, raw coordinates don't.</p>
+
+<div class="quiz"><div class="qh">Test yourself – chapter 6</div><ol>
+<li>Write the three lines that open a new tab and assert its title.</li>
+<li>What happens to a JS <code>confirm()</code> if you register no dialog listener?</li>
+<li>How do you show an empty-state screen without touching the backend?</li>
+<li>How do you click "Edit" on the row that contains a given email?</li>
+<li>Why <code>expect.poll</code> for the DB check?</li></ol>
+<div class="ans">1 <code>const p = page.context().waitForEvent('page'); await link.click(); await expect(await p).toHaveTitle(/x/);</code> 2 Playwright auto-dismisses it. 3 <code>page.route('**/api/orders', r =&gt; r.fulfill({ json: [] }))</code>. 4 <code>page.getByRole('row').filter({ hasText: email }).getByRole('button', { name: 'Edit' })</code>. 5 the row may be written asynchronously – poll until the status appears.</div></div>
 
 <!-- ============================================================ -->
-<h2 class="page">7. Parallelism, tags, retries, flaky tests, debugging</h2>
+</section>
+<section class="ch t8"><h2 class="page" data-n="7">Parallel runs, flaky tests, debugging</h2>
+<div class="opener"><span>⏱ 30 min</span><span>🔥🔥🔥 "how do you handle flaky tests?"</span><span>🕵️ think like a detective</span></div>
+<div class="learn"><ul><li>explain workers, fullyParallel, serial mode and sharding,</li><li>use tags, annotations and steps,</li><li>diagnose a flaky test from its symptom,</li><li>give a mature "flaky test process" answer.</li></ul></div>
 
 <h3>7.1 Parallel execution</h3>
 <ul>
@@ -1001,7 +1175,18 @@ test.afterAll(async () => {});
 <tr><td>Environment instability</td><td>Health-check in global setup; tag env failures separately from product failures</td></tr>
 <tr><td>Time / timezone / dates</td><td><code>timezoneId</code>, <code>page.clock</code></td></tr>
 </table>
-<p><b>Process answer:</b> "Retries (2 on CI) keep the pipeline green but a test that passes on retry is reported as <i>flaky</i> in the report. I track flaky tests weekly, reproduce with <code>--repeat-each=20 --workers=4</code>, open the trace of the failed attempt, fix the root cause, and quarantine with <code>test.fixme</code> + a ticket if it can't be fixed in the sprint. I never just increase timeouts."</p>
+<h4>Symptom → first place to look</h4>
+<table>
+<tr><th>Symptom in the report</th><th>First check</th></tr>
+<tr><td>Element not found / timeout on locator</td><td>Trace DOM snapshot: is the page in the state you expected? Wrong frame? Text changed?</td></tr>
+<tr><td>Strict mode violation</td><td>Locator matches 2+ elements – add role name, filter or scope to a parent</td></tr>
+<tr><td>"…intercepts pointer events"</td><td>Overlay, spinner, cookie banner, sticky header – wait for it to hide or use <code>addLocatorHandler</code></td></tr>
+<tr><td>Passes locally, fails in CI</td><td>Browser/OS deps, viewport, timezone, env variables, more workers → data collisions</td></tr>
+<tr><td>Fails only in parallel</td><td>Shared account or record – make data unique per test</td></tr>
+<tr><td>Random auth failures</td><td>Expired storageState, session timeout, wrong environment</td></tr>
+<tr><td>Navigation flakiness</td><td>Assert the expected URL or wait for the API response, not <code>networkidle</code></td></tr>
+</table>
+<div class="box say">"Retries (2 on CI) keep the pipeline green but a test that passes on retry is reported as <i>flaky</i> in the report. I track flaky tests weekly, reproduce with <code>--repeat-each=20 --workers=4</code>, open the trace of the failed attempt, fix the root cause, and quarantine with <code>test.fixme</code> + a ticket if it can't be fixed in the sprint. I never just increase timeouts."</div>
 
 <h3>7.5 Debugging toolkit</h3>
 <ul>
@@ -1014,7 +1199,18 @@ test.afterAll(async () => {});
 </ul>
 
 <!-- ============================================================ -->
-<h2 class="page">8. CI/CD – GitHub Actions, Jenkins, Docker, reporting</h2>
+<div class="quiz"><div class="qh">Test yourself – chapter 7</div><ol>
+<li>Tests inside one file – parallel or serial by default?</li>
+<li>How do you split a suite across 4 CI machines and still get one report?</li>
+<li>What does <code>test.fixme</code> mean, and when do you use it?</li>
+<li>A test passes only on retry. What does the report call it and what do you do next?</li></ol>
+<div class="ans">1 serial (unless <code>fullyParallel</code> or describe mode parallel). 2 <code>--shard=1/4…4/4</code> with the blob reporter, then <code>merge-reports</code>. 3 skip + "needs fixing" – quarantine a known issue with a ticket. 4 "flaky" – reproduce with <code>--repeat-each</code>, open the failed attempt's trace, fix the root cause.</div></div>
+
+<!-- ============================================================ -->
+</section>
+<section class="ch t1"><h2 class="page" data-n="8">CI/CD – GitHub Actions, Jenkins, Docker, reports</h2>
+<div class="opener"><span>⏱ 25 min</span><span>🔥🔥 "how do your tests run in the pipeline?"</span><span>⚙️ YAML + Jenkinsfile</span></div>
+<div class="box mem"><b>Every pipeline is the same 6 steps:</b> checkout → install Node deps (<code>npm ci</code>) → install browsers → run tests with env + secrets → publish reports/traces (always, even on failure) → notify.</div>
 
 <h3>8.1 GitHub Actions with sharding</h3>
 <div class="file">.github/workflows/playwright.yml</div>
@@ -1088,7 +1284,7 @@ jobs:
     failure { echo 'Notify team (Slack/Teams/email plugin)' }
   }
 }</pre>
-<p><b>Your resume link:</b> at Nielsen you cut regression time by 80% with Jenkins parallel execution. Be ready to explain the arithmetic with <i>your real numbers</i>, e.g. "400 tests ran serially in ~10 hours; we split them across N parallel nodes, removed hard waits and moved data setup to APIs, and it came down to ~2 hours."</p>
+<div class="box story"><b>80% regression time cut (Nielsen, Jenkins).</b> Be ready to explain the arithmetic with <i>your real numbers</i>, e.g. "400 tests ran serially in ~10 hours; we split them across N parallel nodes, removed hard waits and moved data setup to APIs, and it came down to ~2 hours."</div>
 
 <h3>8.3 Docker</h3>
 <pre>FROM mcr.microsoft.com/playwright:v1.57.0-noble   # browsers + deps pre-installed
@@ -1108,10 +1304,24 @@ CMD ["npx", "playwright", "test"]
 </ul>
 
 <!-- ============================================================ -->
-<h2 class="page">9. Playwright MCP &amp; AI-assisted test creation</h2>
-<div class="box">This section is your differentiator. Your resume says you tested MCP server integrations (HTTP/SSE and stdio) and used AI agents to automate 110 test cases in 30 days. Expect deep follow-up questions here.</div>
+<div class="quiz"><div class="qh">Test yourself – chapter 8</div><ol>
+<li>Why use the official Playwright Docker image in CI?</li>
+<li>Where do the credentials come from in GitHub Actions and in Jenkins?</li>
+<li>Why <code>if: ${{ !cancelled() }}</code> / <code>post { always }</code> on the report step?</li></ol>
+<div class="ans">1 browsers and OS dependencies are pre-installed and match the Playwright version. 2 GitHub Secrets / Jenkins credentials store, injected as environment variables. 3 the report is needed most when tests fail.</div></div>
+
+<!-- ============================================================ -->
+</section>
+<section class="ch t2"><h2 data-n="9">Playwright MCP &amp; AI-assisted test creation</h2>
+<div class="opener"><span>⏱ 40 min</span><span>🔥🔥🔥 your differentiator for AI-QE roles</span><span>🤖 expect deep follow-ups</span></div>
+<div class="box story">This section is your differentiator. Your resume says you tested MCP server integrations (HTTP/SSE and stdio) and used AI agents to automate 110 test cases in 30 days. Expect deep follow-up questions here.</div>
 
 <h3>9.1 What is MCP?</h3>
+<div class="flow">
+  <div class="node">Host<br><small>VS Code + Copilot · Claude Code</small></div><div class="arrow">⇄<br><small>MCP client</small></div>
+  <div class="node">MCP server<br><small>@playwright/mcp</small></div><div class="arrow">⇄<br><small>Playwright API</small></div>
+  <div class="node">Browser<br><small>real Chromium</small></div>
+</div>
 <p><b>Model Context Protocol (MCP)</b> is an open protocol (introduced by Anthropic in Nov 2024, now adopted by OpenAI, Google, Microsoft and others) that standardises how AI applications connect to external tools and data. Think of it as "USB-C for AI tools": build a tool server once, and any MCP-capable client (Claude, VS Code GitHub Copilot, Cursor, Claude Code…) can use it.</p>
 <ul>
 <li><b>Host</b> – the AI application (VS Code + Copilot, Claude Desktop, Claude Code).</li>
@@ -1164,7 +1374,7 @@ npx @playwright/mcp@latest --storage-state .auth/user.json   # start logged in</
 <li>It <b>runs</b> the test, reads failures (error + trace), and fixes locators or waits.</li>
 <li>A human (you) <b>reviews</b>: assertions are meaningful, no hard waits, data is independent, the test really checks the requirement. Then commit via PR.</li>
 </ol>
-<div class="box say">"I used AI agents with Playwright MCP mainly for the repetitive part – exploring screens, generating page objects and first drafts of specs that follow our framework rules. My time went into designing the scenarios, reviewing the generated assertions and fixing edge cases. That's how I automated 110 test cases in 30 days. The key lesson: the agent is only as good as the context you give it – a clear instructions file with our locator strategy and fixture conventions improved first-pass quality a lot, and code review stayed mandatory."</div>
+<div class="box story">"I used AI agents with Playwright MCP mainly for the repetitive part – exploring screens, generating page objects and first drafts of specs that follow our framework rules. My time went into designing the scenarios, reviewing the generated assertions and fixing edge cases. That's how I automated 110 test cases in 30 days. The key lesson: the agent is only as good as the context you give it – a clear instructions file with our locator strategy and fixture conventions improved first-pass quality a lot, and code review stayed mandatory."</div>
 
 <h3>9.4 Playwright Test Agents (v1.56+)</h3>
 <p>Playwright ships three agent definitions, generated with <code>npx playwright init-agents --loop=vscode</code> (also <code>--loop=claude</code>, <code>--loop=opencode</code>):</p>
@@ -1200,11 +1410,21 @@ npx @playwright/mcp@latest --storage-state .auth/user.json   # start logged in</
 <div class="a">Headless mode (<code>--headless</code>), isolated profile (<code>--isolated</code>), start as HTTP server with <code>--port</code> if the agent runs elsewhere, provide auth via <code>--storage-state</code>, and restrict allowed origins so the agent can't browse anywhere.</div></div>
 <div class="qa"><div class="q">How would you test an AI agent that writes Playwright tests?</div>
 <div class="a">Build an eval set of user stories with expected scenarios. Score outputs on: does the code compile and pass, does it fail when the feature is broken, locator quality (role/label vs CSS), coverage of positive/negative cases, adherence to framework conventions. Use deterministic checks (tsc, eslint, test run) plus an LLM-as-judge rubric in Promptfoo/DeepEval, and compare models/versions against a baseline – exactly the release-eval approach I built.</div></div>
+<div class="quiz"><div class="qh">Test yourself – chapter 9</div><ol>
+<li>Name MCP's three roles and three server capabilities.</li>
+<li>Which two transports exist today, and which one is deprecated?</li>
+<li>Why does Playwright MCP prefer accessibility snapshots to screenshots?</li>
+<li>What do the Planner, Generator and Healer agents do?</li>
+<li>Two risks of AI-generated tests and how you control them.</li></ol>
+<div class="ans">1 host, client, server; tools, resources, prompts. 2 stdio and Streamable HTTP; HTTP+SSE is deprecated. 3 structured roles/names/refs – precise, fast, cheap in tokens, no vision model, pushes toward role locators. 4 plan scenarios in Markdown → generate test files → fix failing tests. 5 weak assertions, copying buggy behaviour, brittle locators – instructions file, mandatory review, prove the test fails when the feature breaks.</div></div>
 
 <!-- ============================================================ -->
-<h2 class="page">10. Interview Q&amp;A – basic → architect</h2>
+</section>
+<section class="ch t3"><h2 class="page" data-n="10">Interview Q&amp;A – basic → architect</h2>
+<div class="opener"><span>⏱ 45 min</span><span>🎤 read the answers aloud</span><span>🟢 → 🟡 → 🔴</span></div>
+<div class="box"><b>How to make a short answer sound senior:</b> give the one-line answer, then add <i>"In my project…"</i> with one concrete example and a number. That turns a textbook answer into experience.</div>
 
-<h3>10.1 Basics</h3>
+<h3>10.1 Basics <span class="lvl e">EASY</span></h3>
 <div class="qa"><div class="q">Which browsers and languages does Playwright support?</div><div class="a">Chromium (Chrome, Edge via channels), Firefox, WebKit. Languages: TypeScript/JavaScript, Python, Java, .NET. The test runner <code>@playwright/test</code> (fixtures, parallelism, projects) is for TS/JS; other languages use pytest, JUnit/TestNG, NUnit/MSTest.</div></div>
 <div class="qa"><div class="q">What is the difference between <code>page.locator()</code> and <code>page.$()</code>?</div><div class="a"><code>locator</code> is lazy, re-queried on every action, auto-waits and is strict. <code>$</code> / <code>$$</code> return an ElementHandle bound to one DOM node – can go stale and doesn't auto-wait. ElementHandles are discouraged.</div></div>
 <div class="qa"><div class="q">fill() vs type() vs pressSequentially()?</div><div class="a"><code>fill</code> sets the value in one go (clears first) – use by default. <code>pressSequentially</code> (replacement for deprecated <code>type</code>) sends key events one by one – use when the app reacts to each key (autocomplete, masked input).</div></div>
@@ -1216,7 +1436,7 @@ npx @playwright/mcp@latest --storage-state .auth/user.json   # start logged in</
 <div class="qa"><div class="q">What is a BrowserContext?</div><div class="a">An isolated browser session (own cookies, storage, cache, permissions) inside one browser process. New context per test gives isolation cheaply; multiple contexts simulate multiple users.</div></div>
 <div class="qa"><div class="q">How to handle multiple tabs?</div><div class="a">Wait for <code>context.waitForEvent('page')</code> before the click that opens it; the new tab is a Page object – no switching. <code>context.pages()</code> lists all tabs.</div></div>
 
-<h3>10.2 Intermediate</h3>
+<h3>10.2 Intermediate <span class="lvl m">MEDIUM</span></h3>
 <div class="qa"><div class="q">What are fixtures? Built-in ones?</div><div class="a">Dependency-injected objects with setup/teardown. Built-in: <code>page</code>, <code>context</code>, <code>browser</code>, <code>browserName</code>, <code>request</code>. Custom ones via <code>test.extend</code>; scope <code>test</code> or <code>worker</code>; <code>auto: true</code> to run for every test (e.g. a logger).</div></div>
 <div class="qa"><div class="q">How do you share login across tests?</div><div class="a">Setup project logs in once and saves <code>storageState</code>; other projects depend on it and load the file. One file per role. For tests that need logged-out state, override with an empty storage state.</div></div>
 <div class="qa"><div class="q">What are projects?</div><div class="a">Named configurations of the same tests – different browsers, devices, environments, or roles. They can depend on each other (setup → tests) and be filtered with <code>--project</code>.</div></div>
@@ -1228,7 +1448,7 @@ npx @playwright/mcp@latest --storage-state .auth/user.json   # start logged in</
 <div class="qa"><div class="q">What is a strict mode violation?</div><div class="a">The locator matched multiple elements for an action that needs one. Make the locator specific (role + name, filter, scope inside a parent). It protects you from clicking the wrong element.</div></div>
 <div class="qa"><div class="q">How is retry reported?</div><div class="a">Passed after retry = "flaky" in the HTML report; <code>testInfo.retry</code> tells the current attempt (e.g. clear cache on retry).</div></div>
 
-<h3>10.3 Advanced / architect</h3>
+<h3>10.3 Advanced / architect <span class="lvl h">HARD</span></h3>
 <div class="qa"><div class="q">How would you design a framework for 2,000+ tests and 10 engineers?</div><div class="a">Layered (config → pages/components → API clients → fixtures → tests), strict TypeScript + ESLint + Prettier + PR review checklist, tagging (smoke/regression/module), API-based data setup and cleanup, storageState per role, sharded CI with merged reports, flaky-test dashboard and quarantine policy, a contribution guide, and reusable component objects so engineers don't duplicate locators. Tests are owned by feature teams; the core framework by a small platform group.</div></div>
 <div class="qa"><div class="q">Test pyramid – where does Playwright fit?</div><div class="a">Many unit tests (devs), a solid API/contract layer (Playwright request or REST Assured), and a thinner UI E2E layer for critical user journeys. Playwright covers API + UI + component testing (experimental CT) – one tool for the top two layers.</div></div>
 <div class="qa"><div class="q">How do you decide what to automate?</div><div class="a">High business risk, frequently executed (regression/smoke), stable features, data-heavy combinations, cross-browser. Not: one-off checks, rapidly changing UI, pure visual judgement, exploratory. ROI = manual effort saved × runs − build &amp; maintenance cost.</div></div>
@@ -1236,13 +1456,19 @@ npx @playwright/mcp@latest --storage-state .auth/user.json   # start logged in</
 <div class="qa"><div class="q">How do you reduce suite execution time?</div><div class="a">Parallel workers + sharding; reuse auth state; create data via API; mock slow third parties; run smoke on PR and full regression nightly; remove duplicate UI coverage that API tests already give; block images/analytics; impact-based test selection (like my Regression Intelligence POC – choose tests per merge request from coverage + dependency graph + LLM).</div></div>
 <div class="qa"><div class="q">How do you handle test data in parallel runs?</div><div class="a">Each test owns its data: unique emails/IDs from a factory, created via API in a fixture and deleted in teardown. Read-only shared reference data is fine. Never two tests modifying the same account.</div></div>
 <div class="qa"><div class="q">What is component testing in Playwright?</div><div class="a"><code>@playwright/experimental-ct-react</code> (vue, svelte) mounts a single component in a real browser – faster than E2E, more realistic than jsdom. Still experimental.</div></div>
-<div class="qa"><div class="q">How do you migrate a Selenium suite to Playwright?</div><div class="a">Don't translate line by line. Inventory and prioritise (smoke first), build the new framework skeleton (config, fixtures, auth), migrate page objects with new locators, drop explicit waits, move data setup to APIs, run both suites in parallel for a few sprints, compare results, then retire the old one. AI agents can speed up conversion, with review. (Relate it to your 351-test Ranorex → Tosca migration.)</div></div>
+<div class="qa"><div class="q">How do you migrate a Selenium suite to Playwright?</div><div class="a">Don't translate line by line. Inventory and prioritise (smoke first), build the new framework skeleton (config, fixtures, auth), migrate page objects with new locators, drop explicit waits, move data setup to APIs, run both suites in parallel for a few sprints, compare results, then retire the old one. AI agents can speed up conversion, with review. <br>🏆 <i>Relate it to your 351-test Ranorex → Tosca migration.</i></div></div>
 <div class="qa"><div class="q">How do you integrate Playwright results with Jira/Xray or Azure DevOps?</div><div class="a">JUnit XML import, or a custom reporter that maps test titles/tags (e.g. <code>@TC-123</code>) to test case IDs and posts results via the tool's REST API at <code>onEnd</code>.</div></div>
 <div class="qa"><div class="q">What would you put in a PR review checklist for test code?</div><div class="a">Meaningful assertions; no hard waits; role/label/test-id locators; independent data; no secrets; correct tags; page-object usage, no duplicated locators; readable test names; test fails when the feature is broken.</div></div>
 <div class="qa"><div class="q">Playwright vs Cypress?</div><div class="a">Cypress runs inside the browser (same-origin limits historically, no real multi-tab, single browser per run, parallelism via paid dashboard). Playwright drives from outside – multi-tab, multi-origin, multiple contexts, WebKit, free parallelism and sharding, more languages. Cypress has a nice interactive runner; Playwright's UI mode now covers that.</div></div>
 
 <!-- ============================================================ -->
-<h2 class="page">11. TypeScript essentials + coding programs</h2>
+</section>
+<section class="ch t4"><h2 class="page" data-n="11">TypeScript essentials + coding programs</h2>
+<div class="opener"><span>⏱ 45 min</span><span>🔥🔥 live-coding round</span><span>✍️ write each program by hand once</span></div>
+<div class="cards">
+<div class="card"><div class="e">🧱</div><b>Types you must know</b><code>string number boolean</code>, arrays, union <code>'A' | 'B'</code>, optional <code>?</code>, <code>readonly</code>, interface vs type</div>
+<div class="card"><div class="e">⏳</div><b>async / await</b>every Playwright call returns a Promise – a missing <code>await</code> is the #1 bug</div>
+</div>
 
 <h3>11.1 TypeScript concepts asked in QE interviews</h3>
 <pre><span class="c">// Types, union, literal, optional, readonly</span>
@@ -1379,8 +1605,228 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (msg) => { if (msg.type() === 'error') console.log('Console error:', msg.text()); });
 });</pre>
 
+<div class="quiz"><div class="qh">Test yourself – chapter 11</div><ol>
+<li><code>any</code> vs <code>unknown</code>?</li>
+<li>Which utility type makes every property optional?</li>
+<li>Write "remove duplicates" in one line.</li>
+<li>Which ESLint rule catches a forgotten <code>await</code>?</li></ol>
+<div class="ans">1 <code>unknown</code> forces a type check before use – safer. 2 <code>Partial&lt;T&gt;</code>. 3 <code>[...new Set(arr)]</code>. 4 <code>@typescript-eslint/no-floating-promises</code>.</div></div>
+
 <!-- ============================================================ -->
-<h2 class="page">12. Last-15-minutes revision sheet</h2>
+</section>
+<section class="ch t5"><h2 class="page" data-n="12">Capstone – e-commerce project, end to end</h2>
+<div class="opener"><span>⏱ 2–3 hours to build</span><span>🔥🔥🔥 "walk me through a real E2E test"</span><span>🛒 put it on your GitHub</span></div>
+<div class="learn"><ul><li>combine page objects, fixtures, API setup and web-first assertions in one real journey,</li><li>split a long journey into readable <code>test.step</code>s,</li><li>say what each step must validate,</li><li>explain which quality layer covers what.</li></ul></div>
+
+<h3>12.1 The business flow</h3>
+<div class="flow">
+  <div class="node">🔐 Login<br><small>storageState</small></div><div class="arrow">➜</div>
+  <div class="node">🔍 Search<br><small>product visible</small></div><div class="arrow">➜</div>
+  <div class="node">🛒 Cart<br><small>item + qty</small></div><div class="arrow">➜</div>
+  <div class="node">💳 Checkout<br><small>order number</small></div>
+</div>
+<p>The app is a demo shop (any practice site works – adapt the labels). It uses the chapter 4 framework, so these files are added to <code>src/pages/</code> and <code>src/fixtures/test.ts</code>.</p>
+<pre>src/
+├── pages/
+│   ├── ProductsPage.ts        # search + add to cart
+│   ├── CartPage.ts            # rows, quantity, total
+│   └── CheckoutPage.ts        # address, payment (sandbox), confirmation
+├── fixtures/test.ts           # adds productsPage, cartPage, checkoutPage
+tests/
+└── e2e/purchase.e2e.spec.ts   # the journey</pre>
+
+<h3>12.2 Page objects</h3>
+<div class="file">src/pages/ProductsPage.ts</div>
+<pre>import { Page, Locator } from '@playwright/test';
+import { BasePage } from './BasePage';
+
+export class ProductsPage extends BasePage {
+  readonly path = '/products';
+  readonly search: Locator;
+  readonly cartBadge: Locator;
+
+  constructor(page: Page) {
+    super(page);
+    this.search = page.getByPlaceholder('Search products');
+    this.cartBadge = page.getByTestId('cart-count');
+  }
+
+  card(name: string): Locator {                       <span class="c">// one product tile, found by its visible name</span>
+    return this.page.getByRole('article').filter({ hasText: name });
+  }
+
+  async searchFor(term: string): Promise&lt;void> {
+    await this.search.fill(term);
+    await this.search.press('Enter');
+  }
+
+  async addToCart(name: string): Promise&lt;void> {
+    await this.card(name).getByRole('button', { name: 'Add to cart' }).click();
+  }
+
+  async openCart(): Promise&lt;void> {
+    await this.page.getByRole('link', { name: 'Cart' }).click();
+  }
+}</pre>
+
+<div class="file">src/pages/CartPage.ts</div>
+<pre>import { Page, Locator } from '@playwright/test';
+import { BasePage } from './BasePage';
+
+export class CartPage extends BasePage {
+  readonly path = '/cart';
+  readonly total: Locator;
+  readonly checkout: Locator;
+
+  constructor(page: Page) {
+    super(page);
+    this.total = page.getByTestId('cart-total');
+    this.checkout = page.getByRole('button', { name: 'Proceed to checkout' });
+  }
+
+  row(name: string): Locator {
+    return this.page.getByRole('row').filter({ hasText: name });
+  }
+
+  async setQuantity(name: string, qty: number): Promise&lt;void> {
+    await this.row(name).getByRole('spinbutton', { name: 'Quantity' }).fill(String(qty));
+  }
+
+  async itemPrices(): Promise&lt;number[]> {
+    const texts = await this.page.getByTestId('line-total').allInnerTexts();
+    return texts.map((t) => Number(t.replace(/[^\d.]/g, '')));
+  }
+}</pre>
+
+<div class="file">src/pages/CheckoutPage.ts</div>
+<pre>import { Page, Locator } from '@playwright/test';
+import { BasePage } from './BasePage';
+
+export interface Address { name: string; line1: string; city: string; pin: string; phone: string; }
+
+export class CheckoutPage extends BasePage {
+  readonly path = '/checkout';
+  readonly placeOrder: Locator;
+  readonly confirmation: Locator;
+  readonly orderNumber: Locator;
+
+  constructor(page: Page) {
+    super(page);
+    this.placeOrder = page.getByRole('button', { name: 'Place order' });
+    this.confirmation = page.getByRole('heading', { name: 'Thank you for your order' });
+    this.orderNumber = page.getByTestId('order-number');
+  }
+
+  async fillAddress(a: Address): Promise&lt;void> {
+    await this.page.getByLabel('Full name').fill(a.name);
+    await this.page.getByLabel('Address line 1').fill(a.line1);
+    await this.page.getByLabel('City').fill(a.city);
+    await this.page.getByLabel('PIN code').fill(a.pin);
+    await this.page.getByLabel('Phone').fill(a.phone);
+  }
+
+  async payWithTestCard(): Promise&lt;void> {             <span class="c">// payment provider's sandbox card – never a real one</span>
+    const pay = this.page.frameLocator('iframe[title="Secure payment"]');
+    await pay.getByLabel('Card number').fill('4111 1111 1111 1111');
+    await pay.getByLabel('Expiry').fill('12/30');
+    await pay.getByLabel('CVV').fill('123');
+  }
+}</pre>
+
+<div class="file">src/fixtures/test.ts (added fixtures)</div>
+<pre>  productsPage: async ({ page }, use) => { await use(new ProductsPage(page)); },
+  cartPage:     async ({ page }, use) => { await use(new CartPage(page)); },
+  checkoutPage: async ({ page }, use) => { await use(new CheckoutPage(page)); },
+  emptyCart: [async ({ request }, use) => {             <span class="c">// auto: every test starts with an empty cart</span>
+    await request.delete(`${process.env.API_URL}/cart`);
+    await use();
+  }, { auto: true }],</pre>
+
+<h3>12.3 The journey spec</h3>
+<div class="file">tests/e2e/purchase.e2e.spec.ts</div>
+<pre>import { test, expect } from '../../src/fixtures/test';
+
+const address = { name: 'Test Customer', line1: '1 Test Street', city: 'Hyderabad', pin: '500081', phone: '9000000000' };
+
+test('customer buys two laptops @smoke @e2e', async ({ productsPage, cartPage, checkoutPage, page }) => {
+  await test.step('search for the product', async () => {
+    await productsPage.open();
+    await productsPage.searchFor('Laptop');
+    await expect(productsPage.card('Laptop Pro 14')).toBeVisible();
+  });
+
+  await test.step('add it to the cart', async () => {
+    await productsPage.addToCart('Laptop Pro 14');
+    await expect(productsPage.cartBadge).toHaveText('1');
+  });
+
+  await test.step('set quantity to 2 and check the total', async () => {
+    await productsPage.openCart();
+    await cartPage.setQuantity('Laptop Pro 14', 2);
+    await expect(cartPage.row('Laptop Pro 14')).toContainText('2');
+    const sum = (await cartPage.itemPrices()).reduce((a, b) => a + b, 0);
+    await expect(cartPage.total).toContainText(sum.toLocaleString('en-IN'));
+  });
+
+  await test.step('checkout with a sandbox card', async () => {
+    await cartPage.checkout.click();
+    await checkoutPage.fillAddress(address);
+    await checkoutPage.payWithTestCard();
+    const orderCall = page.waitForResponse((r) => r.url().includes('/api/orders') &amp;&amp; r.request().method() === 'POST');
+    await checkoutPage.placeOrder.click();
+    expect((await orderCall).status()).toBe(201);
+  });
+
+  await test.step('see the confirmation', async () => {
+    await expect(checkoutPage.confirmation).toBeVisible();
+    await expect(checkoutPage.orderNumber).toHaveText(/^ORD-\d+$/);
+  });
+});</pre>
+<div class="box"><b>Why it reads well:</b> every <code>test.step</code> shows as a named block in the HTML report and the trace, so a failure says "failed in <i>set quantity to 2 and check the total</i>" – anyone can understand it without reading code.</div>
+
+<h3>12.4 What each step must validate</h3>
+<table>
+<tr><th>Step</th><th>UI check</th><th>Deeper check (API / DB)</th></tr>
+<tr><td>Login</td><td>Dashboard heading or account menu visible</td><td>Session cookie present (storageState)</td></tr>
+<tr><td>Search</td><td>Product card visible; all results contain the keyword</td><td>Search API returns 200 and the item</td></tr>
+<tr><td>Add to cart</td><td>Badge count updates</td><td><code>GET /api/cart</code> contains the item</td></tr>
+<tr><td>Cart</td><td>Right product, quantity, line totals, grand total</td><td>Totals match price × qty from the API</td></tr>
+<tr><td>Checkout</td><td>Address saved, order summary correct</td><td><code>POST /api/orders</code> → 201</td></tr>
+<tr><td>Confirmation</td><td>Thank-you heading + order number format</td><td>Order row in DB with status CONFIRMED (chapter 6.14)</td></tr>
+</table>
+
+<h3>12.5 Negative and edge cases to add next</h3>
+<div class="cards">
+<div class="card"><b>🚫 Out of stock</b>mock the product API with <code>stock: 0</code> → button disabled</div>
+<div class="card"><b>💥 Payment declined</b>sandbox decline card → friendly error, no order created</div>
+<div class="card"><b>🔢 Quantity limits</b>0, negative, above max → validation message</div>
+<div class="card"><b>🐢 Slow order API</b>delay the route 5 s → spinner shown, no double order on double click</div>
+<div class="card"><b>📱 Mobile</b>run the same spec in the <code>mobile-chrome</code> project</div>
+<div class="card"><b>♿ Accessibility</b>axe scan on cart and checkout pages</div>
+</div>
+
+<h3>12.6 Quality layers – who checks what</h3>
+<table>
+<tr><th>Layer</th><th>What it proves</th><th>Tool in this book</th></tr>
+<tr><td>UI end-to-end</td><td>Critical user journeys work in real browsers</td><td>Playwright test + page objects</td></tr>
+<tr><td>API</td><td>Contracts, status codes, auth, business rules – fast</td><td>Playwright <code>request</code> (or REST Assured / RestSharp)</td></tr>
+<tr><td>Database</td><td>Data is persisted with the right status and relations</td><td><code>pg</code> client, read-only test user</td></tr>
+<tr><td>Integration</td><td>A UI action triggers the right API call and backend change</td><td><code>waitForResponse</code> + API/DB check</td></tr>
+<tr><td>Non-functional</td><td>Visual, accessibility, cross-browser, basic performance</td><td><code>toHaveScreenshot</code>, axe, projects, k6/JMeter</td></tr>
+</table>
+<div class="box say">"For an e-commerce flow I keep one or two full UI journeys like this for smoke, and push the many combinations – pricing rules, stock, coupons, payment errors – down to API tests and mocks. The UI test proves the wiring, the API and DB checks prove the logic, and the suite stays fast enough to run on every merge request."</div>
+
+<div class="quiz"><div class="qh">Test yourself – chapter 12</div><ol>
+<li>Why do we wait for the <code>POST /api/orders</code> response instead of only checking the confirmation text?</li>
+<li>What does an <code>auto: true</code> fixture do here?</li>
+<li>How would you test "payment declined" without a real card?</li>
+<li>Which validations go to the API layer instead of the UI?</li></ol>
+<div class="ans">1 it proves the order was really created (201) and gives us the order id for DB checks. 2 runs for every test without being requested – here it empties the cart first. 3 the payment provider's sandbox decline card, or mock the payment API with <code>route.fulfill</code>. 4 pricing rules, stock, coupons, quantity limits, error codes – the many combinations.</div></div>
+
+<!-- ============================================================ -->
+</section>
+<section class="ch t6"><h2 class="page" data-n="13">Last-15-minutes revision sheet</h2>
+<div class="opener"><span>⏱ 15 min</span><span>⚡ read just before the call</span><span>😌 breathe – you know this</span></div>
 <table>
 <tr><th>Topic</th><th>One-liner to remember</th></tr>
 <tr><td>Why Playwright</td><td>Auto-wait, web-first assertions, contexts, cross-browser, built-in runner/parallel, network mocking, API, trace viewer.</td></tr>
@@ -1401,11 +1847,11 @@ test.beforeEach(async ({ page }) => {
 </table>
 
 <h3>Your three stories to connect Playwright with your experience</h3>
-<ol>
+<div class="box story"><ol style="margin:0">
 <li><b>110 tests in 30 days</b> – POM + fixtures framework, AI agents with Playwright MCP for exploration and drafts, your review for assertions and data. Have numbers ready: tests per day, review rejections, flaky rate.</li>
 <li><b>80% regression time cut (Nielsen, Jenkins)</b> – parallel nodes, removed hard waits, API data setup. Same principles you apply in Playwright with workers and sharding.</li>
 <li><b>Regression Intelligence POC</b> – Playwright + GitLab CI + RAG + LLM recommends which tests to run per merge request using coverage and dependency graph.</li>
-</ol>
+</ol></div>
 
 <h3>Questions you can ask the interviewer</h3>
 <ul>
@@ -1414,6 +1860,51 @@ test.beforeEach(async ({ page }) => {
 <li>What would success look like for this role in the first 90 days?</li>
 </ul>
 
-<div class="box"><b>Practice plan for today (≈4 hours):</b> 1) Read sections 1–2 (40 min). 2) Create a fresh project with <code>npm init playwright@latest</code> and type the framework from section 4 against a demo site such as <i>saucedemo.com</i> or <i>the-internet.herokuapp.com</i> (90 min). 3) Write the login spec from section 5 against it (30 min). 4) Try 4 scenarios from section 6 (30 min). 5) Install Playwright MCP in VS Code and ask Copilot to generate one test – note what you had to fix (20 min). 6) Read sections 10 and 12 aloud (20 min).</div>
+<h3>Final self-check – tick each one you can explain out loud</h3>
+<ul class="check">
+<li>Browser → BrowserContext → Page, and why a context per test is cheap</li>
+<li>Which locator I choose and why (role → label → text → test id → CSS)</li>
+<li>Web-first assertions vs reading a value once</li>
+<li>A Page Object and a typed custom fixture, written from memory</li>
+<li>Login once with a setup project + storageState, one file per role</li>
+<li>An API test that checks status, body and a negative case</li>
+<li>Mocking a 500 error and an empty list with <code>page.route</code></li>
+<li>Reading a trace to find why a test failed</li>
+<li>Workers, sharding, tags and how CI runs the suite</li>
+<li>Unique test data so parallel tests never collide</li>
+<li>Playwright MCP, the three test agents, and how I tested MCP servers</li>
+<li>My three resume stories with real numbers</li>
+</ul>
 
+<h3>Practice plan for today (≈4 hours)</h3>
+<table>
+<tr><th>Step</th><th>Do this</th><th>Time</th></tr>
+<tr><td>1</td><td>Read Part A and chapters 1–2; answer their quizzes without looking</td><td>45 min</td></tr>
+<tr><td>2</td><td><code>npm init playwright@latest</code>, then type the chapter 4 framework against <i>saucedemo.com</i> or <i>the-internet.herokuapp.com</i></td><td>90 min</td></tr>
+<tr><td>3</td><td>Write the login spec from chapter 5 against it</td><td>30 min</td></tr>
+<tr><td>4</td><td>Try 4 scenario programs from chapter 6</td><td>30 min</td></tr>
+<tr><td>5</td><td>Install Playwright MCP in VS Code, ask Copilot to generate one test, note what you had to fix</td><td>20 min</td></tr>
+<tr><td>6</td><td>Read chapters 10 and 13 aloud</td><td>20 min</td></tr>
+</table>
+
+<h3>30-day plan (if you have more time)</h3>
+<table>
+<tr><th>Days</th><th>Focus</th><th>You can show</th></tr>
+<tr><td>1–3</td><td>TypeScript basics</td><td>types, interfaces, classes, async/await, the 14 programs</td></tr>
+<tr><td>4–7</td><td>Playwright fundamentals</td><td>install, locators, actions, assertions, codegen</td></tr>
+<tr><td>8–10</td><td>Web components</td><td>dropdowns, frames, dialogs, tabs, files, tables</td></tr>
+<tr><td>11–14</td><td>Framework design</td><td>POM, fixtures, test data factory, env config</td></tr>
+<tr><td>15–18</td><td>API + auth</td><td>request fixture, schema checks, storageState per role</td></tr>
+<tr><td>19–21</td><td>Advanced</td><td>network mocking, trace, visual, accessibility, clock</td></tr>
+<tr><td>22–24</td><td>Backend + CI</td><td>DB checks, GitHub Actions sharding, Jenkins</td></tr>
+<tr><td>25–27</td><td>AI</td><td>Playwright MCP, test agents, review AI-generated tests</td></tr>
+<tr><td>28–30</td><td>Capstone + mock interviews</td><td>chapter 12 project on GitHub, explain it in 90 seconds</td></tr>
+</table>
+<div class="box go"><b>You're ready.</b> Put the capstone project on your GitHub – an interviewer opening a clean, working Playwright framework with your name on it is worth more than any answer in this book.</div>
+
+<h3>Official resources</h3>
+<p class="muted">playwright.dev/docs · playwright.dev/docs/test-agents · github.com/microsoft/playwright-mcp · typescriptlang.org/docs</p>
+
+</section>
+<script src="hl.js"></script>
 </body></html>

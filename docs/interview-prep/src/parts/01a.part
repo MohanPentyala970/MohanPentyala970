@@ -2,37 +2,51 @@
 <html lang="en"><head><meta charset="utf-8"><title>Playwright + TypeScript + Playwright MCP – Interview Prep</title>
 <link rel="stylesheet" href="style.css"></head><body>
 
-<h1>Playwright + TypeScript + Playwright MCP</h1>
-<div class="subtitle">Interview preparation book · written from a senior QE architect's view · tuned to Mohan's resume (AI QE / SDET Lead, 13+ yrs)</div>
+<div class="cover">
+<div class="kicker">Interview prep book · 01</div>
+<h1>Playwright<br><em style="font-style:normal;color:#5eead4">+ TypeScript</em> <em style="font-style:normal;color:#f0abfc">+ MCP</em></h1>
+<div class="lead">From "how does Playwright work inside?" to "explain your framework" – the theory, the code, the scenarios and the answers, written from a senior QE architect's view and tied to your own resume stories.</div>
+<div class="chips"><span>🎭 Playwright Test</span><span>🟦 TypeScript</span><span>🤖 Playwright MCP</span><span>🧪 Test design</span><span>⚙️ Jenkins · GitHub Actions</span><span>🎤 85+ questions with answers</span></div>
+<div class="tiles">
+<div class="tile"><div class="e">📖</div><b>Theory first</b><small>Architecture, one click step by step, Selenium vs Playwright</small></div>
+<div class="tile"><div class="e">🏗️</div><b>Framework</b><small>Folder structure + full code: config, pages, fixtures, auth, API, data</small></div>
+<div class="tile"><div class="e">🔐</div><b>Login scenario</b><small>25 test cases + the complete automated spec (UI + API)</small></div>
+<div class="tile"><div class="e">🧩</div><b>Scenario programs</b><small>Frames, tabs, uploads, dialogs, tables, mocking, DB checks</small></div>
+<div class="tile"><div class="e">🤖</div><b>Playwright MCP</b><small>AI agents, Planner/Generator/Healer, testing an MCP server</small></div>
+<div class="tile"><div class="e">🛒</div><b>Capstone project</b><small>E-commerce journey end to end – build it yourself</small></div>
+</div>
+<div class="road"><span>📖 Part A theory</span><i>➜</i><span>🧠 Concepts</span><i>➜</i><span>🏗️ Framework</span><i>➜</i><span>🧩 Scenarios</span><i>➜</i><span>🤖 MCP</span><i>➜</i><span>🎤 Q&amp;A</span><i>➜</i><span>⚡ 15-min revision</span></div>
+<div class="by">Prepared for Mohan Pentyala · QE Automation / AI QE · 13+ years · Examples use a demo app and synthetic test data – adapt locators to the real application.</div>
+</div>
 
-<div class="box"><b>How to use this book.</b> Start with <b>Part A (theory)</b> – it explains what Playwright is, how it works inside, and why it beats older tools; read it like a story. Then <b>Part B</b>: sections 1–4 (concepts + framework); type out the code in sections 4 and 5 once yourself – interviewers often ask you to write a Page Object or a login test live. Sections 9–11 are Q&amp;A: read them aloud. Section 12 is your 15-minute revision before the call.</div>
-
-<h3>Contents</h3>
-<p><b>Part A – Theory</b></p>
-<ul class="toc">
-<li>A.1 What is Playwright · A.2 Why it was created · A.3 How it works (architecture)</li>
-<li>A.4 What happens inside one click · A.5 How a test run works · A.6 Mini glossary</li>
-<li>A.7 Advantages · A.8 Limitations · A.9 Selenium vs Playwright · A.10 Talking points</li>
-</ul>
-<p><b>Part B – Hands-on &amp; interview</b></p>
-<ol class="toc">
-<li>Playwright in 2 minutes – what to say first</li>
-<li>Core concepts in practice (hierarchy, locators, auto-wait, assertions, timeouts)</li>
-<li>Setup &amp; command cheat sheet</li>
-<li>Framework design – folder structure + full code (config, pages, fixtures, auth, API, data)</li>
-<li>Login scenario – test case design + complete automated tests</li>
-<li>Scenario programs – frames, tabs, upload/download, dialogs, network mocking, tables, API+UI, visual, accessibility…</li>
-<li>Parallel run, retries, tags, sharding, flaky tests, debugging</li>
-<li>CI/CD – GitHub Actions, Jenkins, Docker, reporting</li>
-<li>Playwright MCP &amp; AI-assisted test creation (Planner/Generator/Healer agents)</li>
-<li>Interview Q&amp;A – basic → architect level (50+ questions)</li>
-<li>TypeScript essentials + coding programs asked in QE interviews</li>
-<li>Last-15-minutes revision sheet + questions to ask the interviewer</li>
-</ol>
-
+<h1>What's inside</h1>
+<div class="box go"><b>How to read this book without falling asleep:</b> every chapter starts with a coloured banner, the time it takes and how often it's asked (🔥🔥🔥 = almost every interview). Read <b>Part A</b> like a story. In Part B, <b>type the code</b> in chapters 4, 5 and 12 yourself – interviewers often ask for a Page Object or a login test live. Finish every chapter with its <b>✅ Test yourself</b> box: if you can answer without looking, move on. Chapter 13 is your 15-minute revision just before the call.</div>
+<div class="box mem"><b>Colour code of the call-outs:</b> 💡 tip · ⚠️ trap interviewers like · 🎤 say this in the interview · 🏆 your resume story · 🧠 memory trick · 🤓 did-you-know.</div>
+<div class="toc-grid">
+<div class="toc-item t1"><div class="n">A</div><div><b>Theory: understand Playwright</b><small>What it is · why it exists · architecture · one click inside · runner · advantages · limits · Selenium vs Playwright</small></div></div>
+<div class="toc-item t2"><div class="n">1</div><div><b>Playwright in 2 minutes</b><small>The opening answer + 8 selling points</small></div></div>
+<div class="toc-item t3"><div class="n">2</div><div><b>Core concepts in practice</b><small>Hierarchy · locators · auto-wait · assertions · timeouts</small></div></div>
+<div class="toc-item t4"><div class="n">3</div><div><b>Setup &amp; command cheat sheet</b><small>Install · run · debug · reporters · CLI options</small></div></div>
+<div class="toc-item t5"><div class="n">4</div><div><b>Framework design + full code</b><small>Folder structure · config · BasePage · fixtures · auth · API · data</small></div></div>
+<div class="toc-item t6"><div class="n">5</div><div><b>Login scenario</b><small>25 test cases · complete UI spec · API-level tests</small></div></div>
+<div class="toc-item t7"><div class="n">6</div><div><b>Scenario programs</b><small>Dropdowns · frames · tabs · dialogs · files · network · tables · DB · devices</small></div></div>
+<div class="toc-item t8"><div class="n">7</div><div><b>Parallel, flaky tests, debugging</b><small>Workers · tags · hooks · flaky causes · symptom → first check</small></div></div>
+<div class="toc-item t1"><div class="n">8</div><div><b>CI/CD</b><small>GitHub Actions sharding · Jenkins · Docker · reports</small></div></div>
+<div class="toc-item t2"><div class="n">9</div><div><b>Playwright MCP &amp; AI</b><small>MCP basics · tools · test agents · testing an MCP server · Q&amp;A</small></div></div>
+<div class="toc-item t3"><div class="n">10</div><div><b>Interview Q&amp;A</b><small>🟢 basics · 🟡 intermediate · 🔴 architect</small></div></div>
+<div class="toc-item t4"><div class="n">11</div><div><b>TypeScript + coding programs</b><small>TS concepts · 14 programs · live-coding tasks</small></div></div>
+<div class="toc-item t5"><div class="n">12</div><div><b>Capstone: e-commerce project</b><small>Pages · spec · validations · quality layers</small></div></div>
+<div class="toc-item t6"><div class="n">13</div><div><b>Revision + 30-day plan</b><small>15-min sheet · stories · self-check · practice plan</small></div></div>
+</div>
 
 <!-- ============================================================ -->
-<h2 class="page">Part A – Theory: understand Playwright first</h2>
+<h2 class="page" data-n="A">Theory – understand Playwright first</h2>
+<div class="opener"><span>⏱ 35 min</span><span>🔥🔥🔥 asked in every interview</span><span>📖 read it like a story</span></div>
+<div class="learn"><ul>
+<li>explain what Playwright is and why Microsoft built it,</li>
+<li>draw its architecture and say why it is faster and less flaky than Selenium,</li>
+<li>walk through what happens inside one <code>click()</code>,</li>
+<li>give an honest "Selenium or Playwright?" answer.</li></ul></div>
 <p class="muted">Read this part like a short story. It explains what Playwright is, how it works inside, and why companies move to it from Selenium. Once this is clear, the code and keywords in Part B are easy to remember, because you will know <i>why</i> each one exists.</p>
 
 <h3>A.1 What is Playwright? (in plain words)</h3>
@@ -48,6 +62,8 @@
 <li>Languages: <b>TypeScript/JavaScript</b> (main, full feature set), Python, Java, .NET.</li>
 <li>What you can test with it: UI end-to-end, <b>REST APIs</b>, visual (screenshot comparison), accessibility, mobile web (emulation), components – and now <b>AI agents can drive it</b> through Playwright MCP.</li>
 </ul>
+
+<div class="box fact"><b>Did you know?</b> The name is a theatre pun: a playwright writes the script and the actors – here, the browsers – perform it. That's why the logo is a pair of theatre masks 🎭.</div>
 
 <h3>A.2 Why Playwright was created – the problems it solves</h3>
 <p>Modern web apps (React, Angular, Vue single-page apps) load data in the background, re-render parts of the page and open popups and iframes. Older tools were designed for a simpler web, so testers faced:</p>
@@ -93,7 +109,7 @@
 <li>It is <b>request–response only</b>: the browser cannot tell Selenium "the element appeared" – Selenium has to ask again and again (implicit/explicit waits poll).</li>
 <li>Selenium 4 added CDP access and WebDriver BiDi (bi-directional) is coming to close this gap – good point to mention, it shows you follow the industry.</li>
 </ul>
-<div class="box"><b>Easy analogy:</b> Selenium is like sending a letter for every instruction and waiting for the reply. Playwright is like being on a phone call with the browser – you talk continuously and the browser can tell you the moment something happens.</div>
+<div class="box mem"><b>Easy analogy:</b> Selenium is like sending a letter for every instruction and waiting for the reply. Playwright is like being on a phone call with the browser – you talk continuously and the browser can tell you the moment something happens.</div>
 
 <h3>A.4 What happens inside one click</h3>
 <p>Take <code>await page.getByRole('button', { name: 'Login' }).click();</code></p>
@@ -105,6 +121,7 @@
 <li><b>Click like a real user</b> – real mouse events (move, down, up) at the element's centre, through the browser protocol – not a JavaScript <code>element.click()</code>.</li>
 <li>Then <code>await expect(page).toHaveURL(/dashboard/)</code> keeps <b>re-checking</b> until the URL matches or 5 seconds pass.</li>
 </ol>
+<div class="box mem"><b>Memory trick for the actionability checks – "A Very Stable Robot Enters":</b> <b>A</b>ttached · <b>V</b>isible · <b>S</b>table · <b>R</b>eceives events · <b>E</b>nabled (+ editable for <code>fill</code>).</div>
 <p><b>Same click in Selenium:</b> <code>findElement</code> once → if not yet in DOM: <i>NoSuchElementException</i> (unless you added a wait) → if hidden or covered: <i>ElementNotInteractable / ElementClickIntercepted</i> → if the page re-rendered after you found it: <i>StaleElementReferenceException</i>. Playwright's steps 1–3 remove all three of these.</p>
 
 <h3>A.5 How a test run works (the runner)</h3>
@@ -211,18 +228,26 @@
 <div class="box say"><b>Model answer – "Selenium or Playwright, which is better?"</b><br>"Both are good; it depends on the context. For a new web project I prefer Playwright – auto-waiting and retrying assertions remove most flakiness, a browser context per test gives isolation in milliseconds, and parallel run, reports, traces, API testing and network mocking are built in, so the framework is smaller and faster. Selenium still makes sense when there is a mature suite, a Java-only team standard, real Safari or Appium needs. I've built frameworks in both – Selenium with C# and Java, and Playwright with TypeScript – so I choose based on the project, not the hype."</div>
 
 <h3>A.10 Interesting facts – nice talking points</h3>
-<ul>
+<div class="box fact"><ul style="margin:0">
 <li>The Playwright team was the original <b>Puppeteer</b> team – that's why the APIs look similar.</li>
 <li>Playwright ships <b>patched Firefox and WebKit</b> builds so it can control them as deeply as Chrome.</li>
 <li>With <code>getByRole</code>, the locators you write are the same ones a screen reader uses – good tests and better accessibility at the same time.</li>
 <li>Playwright MCP gives AI agents the same accessibility tree – so AI-generated tests also tend to use stable, role-based locators.</li>
-</ul>
+</ul></div>
 
-<div class="box"><b>Now you have the theory.</b> Part B below is the hands-on and interview part: what to say first, concepts with code, the framework, scenarios, CI/CD, MCP and Q&amp;A.</div>
+<div class="quiz"><div class="qh">Test yourself – Part A</div><ol>
+<li>Which protocol does Playwright use to talk to Chromium, and why is one persistent connection faster than WebDriver's HTTP calls?</li>
+<li>Name the five actionability checks before a click.</li>
+<li>Why can a Playwright locator never become "stale"?</li>
+<li>What is a browser context and why is a new one per test cheap?</li>
+<li>Give two honest limitations of Playwright.</li>
+<li>When would you still choose Selenium?</li></ol>
+<div class="ans">1 CDP over a WebSocket – events are pushed, no new HTTP request per command. 2 attached, visible, stable, receives events, enabled. 3 it is a recipe resolved fresh on every action. 4 an isolated incognito-like session inside an already running browser – milliseconds, not seconds. 5 no native mobile apps; WebKit ≠ real Safari (also: no IE, full runner only in TS/JS). 6 mature Selenium suite with good ROI, Java-only standard + Grid, real Safari/Appium needs.</div></div>
 
-<h2 class="page" style="font-size:18pt">Part B – Hands-on &amp; interview</h2>
+<h2 class="page part">🛠️ Part B – Hands-on &amp; interview</h2>
 <!-- ============================================================ -->
-<h2>1. Playwright in 2 minutes – what to say first</h2>
+<h2 data-n="1">Playwright in 2 minutes – what to say first</h2>
+<div class="opener"><span>⏱ 10 min</span><span>🔥🔥🔥 the opening question</span><span>🎤 learn the answer by heart</span></div>
 <p>When an interviewer says <i>"Tell me about Playwright"</i> or <i>"Why Playwright?"</i>, answer in this order: <b>what it is → why it is better → how you used it.</b></p>
 <div class="box say">"Playwright is an open-source end-to-end testing framework from Microsoft. One API drives Chromium, Firefox and WebKit, in TypeScript, JavaScript, Python, Java or .NET. It talks to the browser over a single WebSocket connection (CDP for Chromium and Playwright's own protocols for Firefox and WebKit) instead of the HTTP-per-command WebDriver protocol, so it is fast. Its biggest strengths are <b>auto-waiting</b> and <b>web-first assertions</b> that remove most flakiness, <b>browser contexts</b> that give every test a clean, isolated session in milliseconds, built-in <b>parallelism</b>, <b>API testing</b>, <b>network mocking</b> and the <b>Trace Viewer</b> for debugging. In my last project I automated 110 test cases in 30 days with Playwright and TypeScript, using a Page Object + fixtures framework, and I used AI agents through Playwright MCP to speed up script creation."</div>
 
@@ -238,9 +263,12 @@
 <tr><td>API testing</td><td><code>request</code> fixture for REST calls – use for setup data or pure API suites.</td></tr>
 <tr><td>Tooling</td><td>Codegen, UI mode, Inspector/debug, Trace Viewer, HTML report, VS Code extension, MCP server and test agents for AI.</td></tr>
 </table>
+<div class="box mem"><b>Remember the 8 with "WAC-C-R-N-A-T":</b> <b>W</b>aits (auto) · <b>A</b>ssertions (web-first) · <b>C</b>ontexts · <b>C</b>ross-browser · <b>R</b>unner · <b>N</b>etwork · <b>A</b>PI · <b>T</b>ooling. Say it as "wacker, not": <i>WAC-CR-NAT</i>.</div>
 
 <!-- ============================================================ -->
-<h2 class="page">2. Core concepts in practice</h2>
+<h2 class="page" data-n="2">Core concepts in practice</h2>
+<div class="opener"><span>⏱ 30 min</span><span>🔥🔥🔥 locators &amp; waits are asked everywhere</span><span>⌨️ type the snippets</span></div>
+<div class="learn"><ul><li>pick the right locator and defend the choice,</li><li>explain auto-wait and web-first assertions with an example,</li><li>spot the classic "read once" flaky assertion,</li><li>quote the default timeouts.</li></ul></div>
 <h3>2.1 Object hierarchy</h3>
 <pre>Browser                 <span class="c">// one Chromium / Firefox / WebKit process</span>
  └── BrowserContext     <span class="c">// isolated session: cookies, localStorage, permissions</span>
@@ -259,6 +287,7 @@
 <h3>2.2 Locators – the most asked topic</h3>
 <p>A <b>Locator</b> is a lazy description of how to find an element. It is resolved fresh every time you act on it, so it never goes "stale" like a Selenium <code>WebElement</code>.</p>
 <p><b>Recommended priority</b> (user-facing first, implementation details last):</p>
+<div class="box mem"><b>Think like a user:</b> what would a screen reader announce? → <b>role + name</b>. What label do they read? → <b>label</b>. What text do they see? → <b>text</b>. Only then a developer hook → <b>test id</b>. CSS and XPath come last because users never see them.</div>
 <pre>page.getByRole('button', { name: 'Sign in' })   <span class="c">// 1. role + accessible name – best</span>
 page.getByLabel('Email')                        <span class="c">// 2. form fields by label</span>
 page.getByPlaceholder('Search products')
@@ -326,9 +355,17 @@ await expect(async () => {
 <tr><td>Navigation timeout</td><td>none (bounded by test)</td><td><code>use: { navigationTimeout }</code></td></tr>
 <tr><td>Global timeout</td><td>none</td><td><code>globalTimeout</code> – whole run</td></tr>
 </table>
+<div class="quiz"><div class="qh">Test yourself – chapter 2</div><ol>
+<li>Order these locators from best to worst: CSS, getByTestId, getByRole, XPath, getByLabel.</li>
+<li>What is a strict mode violation, and what is the <i>wrong</i> way to fix it?</li>
+<li>Why is <code>expect(await loc.textContent()).toBe('Saved')</code> flaky? Write the fix.</li>
+<li>Which assertion polls a backend value until it changes?</li>
+<li>Default test timeout and expect timeout?</li></ol>
+<div class="ans">1 getByRole → getByLabel → getByTestId → CSS → XPath. 2 the locator matched more than one element for an action; wrong fix = adding <code>.first()</code> everywhere – make it specific instead. 3 it reads once and never retries – <code>await expect(loc).toHaveText('Saved')</code>. 4 <code>expect.poll(...)</code> (or <code>expect(...).toPass()</code>). 5 30 s and 5 s.</div></div>
 
 <!-- ============================================================ -->
-<h2>3. Setup &amp; command cheat sheet</h2>
+<h2 class="page" data-n="3">Setup &amp; command cheat sheet</h2>
+<div class="opener"><span>⏱ 10 min</span><span>🔥🔥 "how do you run only smoke tests?"</span><span>📌 keep this page handy</span></div>
 <pre>npm init playwright@latest          <span class="c"># scaffolds config, example tests, GitHub workflow</span>
 npx playwright install --with-deps  <span class="c"># browsers + OS dependencies</span>
 
@@ -347,3 +384,22 @@ npx playwright codegen https://app.example.com   <span class="c"># record action
 npx playwright show-report                  <span class="c"># open HTML report</span>
 npx playwright show-trace trace.zip         <span class="c"># Trace Viewer</span>
 npx playwright init-agents --loop=vscode    <span class="c"># AI test agents (planner/generator/healer)</span></pre>
+
+<h3>Reporters at a glance</h3>
+<table>
+<tr><th>Reporter</th><th>What you get</th><th>Use it for</th></tr>
+<tr><td>list / line / dot</td><td>Terminal output – detailed / one line / one dot per test</td><td>Local runs, CI logs</td></tr>
+<tr><td>html</td><td>Interactive report with traces, screenshots, video, retries marked "flaky"</td><td>Everyone – the default report</td></tr>
+<tr><td>junit</td><td>XML file</td><td>Jenkins, Azure DevOps, GitLab test tabs</td></tr>
+<tr><td>json</td><td>Machine-readable results</td><td>Dashboards, custom scripts</td></tr>
+<tr><td>blob</td><td>Raw results per shard</td><td><code>merge-reports</code> after sharding</td></tr>
+<tr><td>github</td><td>Annotations on the PR</td><td>GitHub Actions</td></tr>
+</table>
+<pre>reporter: [['list'], ['html', { open: 'never' }], ['junit', { outputFile: 'test-results/junit.xml' }]]</pre>
+
+<div class="quiz"><div class="qh">Test yourself – chapter 3</div><ol>
+<li>Run only tests tagged <code>@smoke</code> on Firefox, headed.</li>
+<li>Re-run just the tests that failed last time.</li>
+<li>Run each test 10 times to hunt a flaky one.</li>
+<li>Which reporter do you give Jenkins?</li></ol>
+<div class="ans">1 <code>npx playwright test --grep @smoke --project=firefox --headed</code>. 2 <code>--last-failed</code>. 3 <code>--repeat-each=10</code>. 4 <code>junit</code> (plus the HTML report published as an artifact).</div></div>

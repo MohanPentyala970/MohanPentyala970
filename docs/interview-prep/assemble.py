@@ -1,4 +1,5 @@
 """Builds src/*.html from src/parts/*.part. Run: python3 docs/interview-prep/assemble.py && node docs/interview-prep/build.js"""
+import re
 from pathlib import Path
 
 P = Path(__file__).parent / "src" / "parts"
@@ -9,7 +10,25 @@ def cat(*names):
     return "".join(read(n) for n in names)
 
 # 01 Playwright, 02 GenAI, 03 API (Java / REST Assured)
-(OUT / "01-playwright-typescript-mcp.html").write_text(cat("01a.part", "01b.part", "01c.part", "01d.part", "01e.part"))
+def vivid(html):
+    """Colourful edition: vivid.css + code highlighter, and every chapter (each <h2>) wrapped in
+    <section class="ch tN"> so headings, tables and call-outs take that chapter's colour."""
+    html = html.replace('href="style.css"', 'href="vivid.css"')
+    body_end = html.rindex("</body>")
+    head, rest = html[:html.index("<h2")], html[html.index("<h2"):body_end]
+    chunks = re.split(r"(?=<h2[ >])", rest)
+    out = []
+    for chunk in chunks:
+        if not chunk.strip():
+            continue
+        m = re.match(r'<h2[^>]*data-n="(\w+)"', chunk)
+        n = m.group(1) if m else "B"
+        theme = 1 if n == "A" else 7 if n == "B" else int(n) % 8 + 1
+        out.append(f'<section class="ch t{theme}">{chunk}</section>\n')
+    return head + "".join(out) + '<script src="hl.js"></script>\n' + html[body_end:]
+
+pw = cat("01a.part", "01b.part", "01c.part", "01d.part", "01e.part").replace("<!--CAPSTONE-->", read("01f.part"))
+(OUT / "01-playwright-typescript-mcp.html").write_text(vivid(pw))
 (OUT / "02-genai-llm-agentic-qe.html").write_text(cat("02a.part", "02b.part", "02c.part", "02d.part"))
 (OUT / "03-api-testing-postman-restassured.html").write_text(cat("03a.part", "03b.part", "03c.part", "03d.part", "03e.part"))
 

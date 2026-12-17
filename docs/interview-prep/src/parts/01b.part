@@ -1,6 +1,16 @@
 
 <!-- ============================================================ -->
-<h2 class="page">4. Framework design – structure + full code</h2>
+<h2 class="page" data-n="4">Framework design – structure + full code</h2>
+<div class="opener"><span>⏱ 60 min</span><span>🔥🔥🔥 "explain your framework" – every interview</span><span>⌨️ type it once yourself</span></div>
+<div class="learn"><ul><li>draw the folder structure from memory,</li><li>give the 90-second framework answer layer by layer,</li><li>write a Page Object, a custom fixture and the auth setup live,</li><li>explain why fixtures beat beforeEach.</li></ul></div>
+<div class="cards three">
+<div class="card"><div class="e">⚙️</div><b>Config</b>projects, retries, reporters, baseURL from env</div>
+<div class="card"><div class="e">📄</div><b>Pages</b>locators once + business methods</div>
+<div class="card"><div class="e">🧩</div><b>Fixtures</b>inject pages, API clients, test users</div>
+<div class="card"><div class="e">🔌</div><b>API layer</b>create &amp; clean data fast</div>
+<div class="card"><div class="e">🎲</div><b>Data</b>static per env + unique factory data</div>
+<div class="card"><div class="e">🚦</div><b>Tests + CI</b>tags, parallel, sharding, reports</div>
+</div>
 <p>"<b>Explain your framework</b>" is asked in almost every interview. Draw this structure (or describe it), then explain the layers. Keep the answer to about 90 seconds.</p>
 
 <h3>4.1 Folder structure</h3>
@@ -168,7 +178,7 @@ export class DashboardPage extends BasePage {
   }
 }</pre>
 
-<div class="box"><b>Design decisions to mention:</b> (1) Locators are defined once in the constructor – a UI change is fixed in one place. (2) Methods describe <i>business actions</i>, not clicks. (3) Page objects do not hold assertions except "page loaded" checks – tests stay readable and the page object stays reusable for positive and negative tests. (4) Composition over deep inheritance: shared widgets (header, date picker, grid) are component classes.</div>
+<div class="box mem"><b>Design decisions to mention:</b> (1) Locators are defined once in the constructor – a UI change is fixed in one place. (2) Methods describe <i>business actions</i>, not clicks. (3) Page objects do not hold assertions except "page loaded" checks – tests stay readable and the page object stays reusable for positive and negative tests. (4) Composition over deep inheritance: shared widgets (header, date picker, grid) are component classes.</div>
 
 <h3>4.5 Custom fixtures – the heart of a Playwright framework</h3>
 <div class="file">src/fixtures/test.ts</div>
@@ -264,4 +274,30 @@ export function newUser(overrides: Partial&lt;User> = {}): User {
     ...overrides,
   };
 }</pre>
-<p>Never hard-code secrets in the repo: real credentials come from <code>process.env</code>, filled by CI secrets (GitHub Secrets / Jenkins credentials).</p>
+<div class="box warn"><b>Never hard-code secrets in the repo:</b> real credentials come from <code>process.env</code>, filled by CI secrets (GitHub Secrets / Jenkins credentials). Add <code>.env</code>, <code>.auth/</code>, <code>playwright-report/</code> and <code>test-results/</code> to <code>.gitignore</code> – storageState files contain live session tokens.</div>
+
+<h3>4.9 Environment loader that fails fast</h3>
+<div class="file">src/utils/env.ts</div>
+<pre>import 'dotenv/config';
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name} – check .env or CI secrets`);
+  return value;
+}
+
+export const env = {
+  baseUrl: required('BASE_URL'),
+  apiUrl: required('API_URL'),
+  user: required('APP_USER'),
+  pass: required('APP_PASS'),
+};</pre>
+<p>A missing variable now fails in the first second with a clear message instead of 50 tests timing out on a blank URL.</p>
+
+<div class="quiz"><div class="qh">Test yourself – chapter 4</div><ol>
+<li>Name the layers of your framework in order.</li>
+<li>Why do page objects usually <i>not</i> contain assertions?</li>
+<li>Three reasons fixtures are better than beforeEach/afterEach.</li>
+<li>How do login tests avoid reusing the saved session?</li>
+<li>How do you make test data safe for parallel runs?</li></ol>
+<div class="ans">1 config → pages/components → API clients → fixtures → data factory → tests → CI. 2 so the same page object serves positive and negative tests and tests stay readable. 3 lazy (only when requested), setup + teardown together, composable, test/worker scope. 4 a "logged-out" project with an empty storageState. 5 unique data per test from a factory, created and deleted through the API in a fixture.</div></div>

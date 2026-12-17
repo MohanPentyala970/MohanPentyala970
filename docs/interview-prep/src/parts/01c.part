@@ -1,9 +1,12 @@
 
 <!-- ============================================================ -->
-<h2 class="page">5. Login scenario – test design + automation</h2>
+<h2 class="page" data-n="5">Login scenario – test design + automation</h2>
+<div class="opener"><span>⏱ 40 min</span><span>🔥🔥🔥 "write test cases for a login page"</span><span>🧪 test design + code</span></div>
+<div class="learn"><ul><li>answer a scenario question in a structured, senior way,</li><li>list 25 login test cases by category in one go,</li><li>decide which ones belong at UI and which at API level,</li><li>write the complete login spec with data-driven negatives.</li></ul></div>
 <p>"<b>Write test cases for a login page</b>" is the most common scenario question. A senior answer is structured by category, then you say which ones you'd automate and at which layer (UI / API / unit).</p>
 
 <h3>5.1 How to answer (structure)</h3>
+<div class="box mem"><b>"C-L-P-L" = Clarify · List · Prioritise · Layer.</b> Use the same four steps for <i>any</i> scenario question: search box, cart, payment, file upload, forgot password.</div>
 <ol>
 <li>Clarify requirements first: login by email or username? Password rules? Lockout after N attempts? Remember me? SSO / MFA / OTP? Session timeout?</li>
 <li>List test cases by category: functional positive, negative, boundary, UI/usability, security, session, accessibility, compatibility, performance.</li>
@@ -120,6 +123,8 @@ test('protected page redirects to login', async ({ browser }) => {
   await context.close();
 });</pre>
 
+<div class="box say">"I'd automate the valid login, the Enter-key login and the main negative messages at UI level, and push the rules – case sensitivity, boundaries, lockout, injection – to the API layer, where they run in milliseconds. One or two UI tests prove the wiring; the API tests prove the logic."</div>
+
 <h3>5.4 Same login at API level (fast negative coverage)</h3>
 <div class="file">tests/api/auth.api.spec.ts</div>
 <pre>import { test, expect } from '@playwright/test';
@@ -148,8 +153,18 @@ for (const [title, payload, status] of [
   });
 }</pre>
 
+<div class="quiz"><div class="qh">Test yourself – chapter 5</div><ol>
+<li>Which questions do you ask before writing login test cases?</li>
+<li>Why should "wrong password" and "unknown email" show the same message?</li>
+<li>How do you test session timeout without waiting 30 minutes?</li>
+<li>How do you test the "auth service is down" case?</li></ol>
+<div class="ans">1 email or username, password rules, lockout, remember me, SSO/MFA/OTP, session timeout. 2 to avoid user enumeration (a security issue). 3 <code>page.clock.install()</code> + <code>fastForward('31:00')</code>. 4 mock the login API with <code>page.route(...).fulfill({ status: 500 })</code> and assert the friendly error.</div></div>
+
 <!-- ============================================================ -->
-<h2 class="page">6. Scenario programs (frequently asked "how do you handle…")</h2>
+<h2 class="page" data-n="6">Scenario programs – "how do you handle…?"</h2>
+<div class="opener"><span>⏱ 60 min</span><span>🔥🔥🔥 live-coding favourites</span><span>🧩 15 mini programs</span></div>
+<div class="learn"><ul><li>handle frames, tabs, dialogs, uploads and downloads without any "switchTo",</li><li>mock, block, slow down and modify network calls,</li><li>verify tables, two-user flows, visual and accessibility checks,</li><li>validate the database after a UI action.</li></ul></div>
+<div class="box mem"><b>The golden rule for events – "listen before you click":</b> popup, download, file chooser, response and dialog are all <i>events</i>. Start waiting (<code>waitForEvent</code> / <code>waitForResponse</code> / <code>page.once('dialog')</code>) <b>before</b> the click that triggers them, then <code>await</code> the promise.</div>
 
 <h3>6.1 Dropdowns, checkboxes, radio</h3>
 <pre>await page.getByLabel('Country').selectOption('India');                <span class="c">// by value or label</span>
@@ -336,3 +351,60 @@ await page.getByTestId('chart').screenshot({ path: 'chart.png' });</pre>
 <li><b>TOTP (authenticator app)</b>: generate the code in the test from the shared secret with a library like <code>otplib</code>.</li>
 <li>Best: authenticate once (setup project) and reuse <code>storageState</code>, so MFA happens once per run.</li>
 </ul>
+<div class="box warn"><b>Trap:</b> never say "I'd automate the CAPTCHA". The right answer is that test environments disable it or use test keys – it shows you understand why it exists.</div>
+
+<h3>6.14 Database validation after a UI action</h3>
+<p>Playwright has no database driver – use the Node client for your DB (<code>pg</code> for PostgreSQL, <code>mysql2</code>, <code>mssql</code>) and only against a test database with read-only credentials.</p>
+<pre>npm install pg &amp;&amp; npm install --save-dev @types/pg</pre>
+<div class="file">src/db/db.ts</div>
+<pre>import { Client } from 'pg';
+
+export async function queryOne&lt;T>(sql: string, params: unknown[]): Promise&lt;T | undefined> {
+  const client = new Client({
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+    port: Number(process.env.DB_PORT ?? 5432),
+  });
+  await client.connect();
+  try {
+    const result = await client.query(sql, params);   <span class="c">// parameterised – never build SQL with string concatenation</span>
+    return result.rows[0] as T | undefined;
+  } finally {
+    await client.end();
+  }
+}</pre>
+<div class="file">tests/e2e/order-db.spec.ts</div>
+<pre>import { test, expect } from '../../src/fixtures/test';
+import { queryOne } from '../../src/db/db';
+
+test('placed order is saved as CONFIRMED', async ({ page }) => {
+  await page.goto('/checkout');
+  const resp = page.waitForResponse((r) => r.url().includes('/api/orders') &amp;&amp; r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Place order' }).click();
+  const { id } = await (await resp).json();
+
+  await expect.poll(async () =>
+    (await queryOne&lt;{ status: string }>('SELECT status FROM orders WHERE order_id = $1', [id]))?.status,
+    { timeout: 15_000 }).toBe('CONFIRMED');                 <span class="c">// DB is updated asynchronously</span>
+});</pre>
+<div class="box"><b>Say why:</b> UI shows what the user sees; the DB check proves the data was really persisted with the right status. Use <code>expect.poll</code> because the backend may update the row a moment later. For many DB tests, make the client a <b>worker-scoped fixture</b> so each worker opens one connection.</div>
+
+<h3>6.15 Devices, permissions, colour scheme, keyboard</h3>
+<pre>await page.setViewportSize({ width: 1280, height: 800 });
+await page.context().grantPermissions(['geolocation', 'notifications']);
+await page.emulateMedia({ colorScheme: 'dark' });       <span class="c">// dark-mode screenshot tests</span>
+await page.emulateMedia({ media: 'print' });            <span class="c">// print stylesheet / invoice PDF view</span>
+await page.keyboard.press('Control+A');
+await page.mouse.move(300, 200);  await page.mouse.click(300, 200);
+const [title, url] = await Promise.all([page.title(), page.url()]);</pre>
+<p>Use raw mouse/keyboard and <code>evaluate</code> only when a locator action can't do it (canvas, drawing, games) – locator actions auto-wait, raw coordinates don't.</p>
+
+<div class="quiz"><div class="qh">Test yourself – chapter 6</div><ol>
+<li>Write the three lines that open a new tab and assert its title.</li>
+<li>What happens to a JS <code>confirm()</code> if you register no dialog listener?</li>
+<li>How do you show an empty-state screen without touching the backend?</li>
+<li>How do you click "Edit" on the row that contains a given email?</li>
+<li>Why <code>expect.poll</code> for the DB check?</li></ol>
+<div class="ans">1 <code>const p = page.context().waitForEvent('page'); await link.click(); await expect(await p).toHaveTitle(/x/);</code> 2 Playwright auto-dismisses it. 3 <code>page.route('**/api/orders', r =&gt; r.fulfill({ json: [] }))</code>. 4 <code>page.getByRole('row').filter({ hasText: email }).getByRole('button', { name: 'Edit' })</code>. 5 the row may be written asynchronously – poll until the status appears.</div></div>
