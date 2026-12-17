@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>API Testing in C# – Postman &amp; RestSharp + NUnit – Interview Prep</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.flow.wrap { flex-wrap: wrap; }
+.flow.v { flex-direction: column; gap: 2px; }
+.flow.v .node { width: 92%; text-align: left; font-weight: normal; }
+.flow.v .arrow { font-size: 12pt; }
+.code-1 { color:#1d4ed8; font-weight:bold } .code-2 { color:#15803d; font-weight:bold } .code-3 { color:#7c3aed; font-weight:bold }
+.code-4 { color:#b45309; font-weight:bold } .code-5 { color:#b91c1c; font-weight:bold }
+</style></head><body>
+
+<h1>API Testing in C# – Manual &amp; Automation</h1>
+<div class="subtitle">From basics to framework · Postman for manual testing · <b>RestSharp + NUnit + .NET 8</b> for automation · tuned to Mohan's C# background (Selenium C#, Ranorex, RestSharp, NUnit, SpecFlow)</div>
+
+<div class="box"><b>Which tool and why?</b> In C#, the standard choice for API test automation is <b>RestSharp</b> (HTTP client library) + <b>NUnit</b> (test runner) – both are on your resume. RestSharp gives a clean request/response API, automatic JSON (de)serialization and built-in authenticators. The framework in this book is RestSharp + NUnit + System.Text.Json + Bogus + NJsonSchema + appsettings.json + Allure/Extent, run with <code>dotnet test</code> in Jenkins or Azure DevOps. Section C.1 compares the alternatives (HttpClient, Flurl, Refit, Playwright .NET, Postman/Newman) and REST Assured (Java), so you can answer "why this tool?".</div>
+
+<h3>Contents</h3>
+<p><b>Part A – API theory (basics)</b></p>
+<ul class="toc">
+<li>A.1 What is an API · A.2 How an API call works · A.3 Request &amp; response anatomy · A.4 REST principles</li>
+<li>A.5 HTTP methods · A.6 <b>Status codes</b> · A.7 Headers · A.8 JSON, XML, JSONPath · A.9 Authentication (Basic, API key, Bearer, OAuth 2.0, JWT)</li>
+<li>A.10 REST vs SOAP vs GraphQL vs gRPC · A.11 Swagger / OpenAPI</li>
+</ul>
+<p><b>Part B – Manual API testing (Postman)</b></p>
+<ul class="toc">
+<li>B.1 What to test in an API · B.2 Test case design – CRUD + login · B.3 Postman (collections, environments, scripts, chaining, Newman) · B.4 curl · B.5 API bug report</li>
+</ul>
+<p><b>Part C – Automation in C# with RestSharp + NUnit</b></p>
+<ul class="toc">
+<li>C.1 <b>Choosing the tool</b> (RestSharp vs HttpClient vs Flurl vs Refit vs REST Assured) · C.2 Setup · C.3 First tests (GET/POST/PUT/PATCH/DELETE)</li>
+<li>C.4 Assertions, JSON parsing, logging · C.5 Models &amp; serialization · C.6 Auth · C.7 Schema validation · C.8 Chaining · C.9 Data-driven (TestCase, TestCaseSource)</li>
+<li>C.10 <b>Framework structure + full code</b> · C.11 BDD with Reqnroll (SpecFlow successor) · C.12 Execution, parallel, CI (Jenkins, Azure DevOps), reports</li>
+</ul>
+<p><b>Part D – Interview Q&amp;A (C#), LINQ programs on API data, revision sheet</b></p>
+<!-- ============================================================ -->
+<h2 class="page">Part A – API theory</h2>
+
+<h3>A.1 What is an API?</h3>
+<ul>
+<li><b>API = Application Programming Interface</b> – a contract that lets one software system talk to another: "send me a request in this format, I'll send a response in that format".</li>
+<li><b>Restaurant analogy:</b> you (client) don't go into the kitchen (server/database). You give your order to the <b>waiter (API)</b> using the <b>menu (API documentation)</b>; the waiter brings back your food (<b>response</b>).</li>
+<li>Examples: a mobile app fetching your orders, the Paytm/UPI payment step in a shopping site, Google Maps inside Swiggy, the login of a web app calling <code>/auth/login</code>.</li>
+<li><b>Web API / web service</b>: an API accessed over HTTP(S). All web services are APIs; not all APIs are web services (e.g. a Java library API).</li>
+<li>Modern apps are API-first: the <b>UI is just one client</b> of the same APIs that mobile apps and partners use.</li>
+</ul>
+<h4>Why API testing matters (say this in interviews)</h4>
+<ul>
+<li><b>Earlier</b> – APIs are ready before the UI, so testing can start sooner (shift-left).</li>
+<li><b>Faster and more stable</b> – no browser; an API test runs in milliseconds and rarely flakes.</li>
+<li><b>Deeper coverage</b> – business rules, validations, security and edge cases that the UI may hide.</li>
+<li><b>Test pyramid</b> – many unit tests, a solid API layer, fewer UI tests.</li>
+</ul>
+
+<h3>A.2 How an API call works (behind the scenes)</h3>
+<div class="flow v">
+ <div class="node"><b>1. Client</b> (Postman, browser app, mobile app, RestSharp test) builds a request: method + URL + headers + body.</div><div class="arrow">↓</div>
+ <div class="node"><b>2. DNS</b> resolves <code>api.shop.com</code> to an IP address.</div><div class="arrow">↓</div>
+ <div class="node"><b>3. Connection</b> – TCP handshake, then <b>TLS</b> handshake for HTTPS (encrypted channel).</div><div class="arrow">↓</div>
+ <div class="node"><b>4. API gateway / load balancer</b> – checks auth/API key, rate limits, routes to the right service instance.</div><div class="arrow">↓</div>
+ <div class="node"><b>5. Server / microservice</b> – validates input, applies business logic, calls database or other services.</div><div class="arrow">↓</div>
+ <div class="node"><b>6. Response</b> – status code + headers + body (usually JSON) travels back to the client.</div>
+</div>
+<p><b>Where defects appear:</b> wrong validation (step 5 accepts bad data), wrong status code, wrong data from DB, missing auth check (step 4), slow response, gateway errors (502/504), wrong error messages.</p>
+
+<h3>A.3 Anatomy of a request and a response</h3>
+<pre><span class="c">// REQUEST</span>
+POST https://api.shop.com/v1/users?notify=true        <span class="c">← method + base URL + path + query parameter</span>
+Content-Type: application/json                       <span class="c">← headers</span>
+Accept: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+
+{ "name": "Mohan", "email": "mohan@test.com", "role": "QA" }   <span class="c">← body (payload)</span>
+
+<span class="c">// RESPONSE</span>
+HTTP/1.1 201 Created                                  <span class="c">← status line: status code + reason</span>
+Content-Type: application/json                        <span class="c">← response headers</span>
+Location: /v1/users/101
+
+{ "id": 101, "name": "Mohan", "email": "mohan@test.com", "role": "QA", "createdAt": "2026-12-17T10:15:00Z" }</pre>
+<table>
+<tr><th>Part</th><th>Example</th><th>Meaning</th></tr>
+<tr><td>Base URL</td><td><code>https://api.shop.com</code></td><td>Server address (changes per environment: QA, staging, prod)</td></tr>
+<tr><td>Endpoint / resource path</td><td><code>/v1/users</code></td><td>The resource; <code>v1</code> = API version</td></tr>
+<tr><td><b>Path parameter</b></td><td><code>/v1/users/<b>101</b></code></td><td>Identifies <i>one</i> resource – part of the path</td></tr>
+<tr><td><b>Query parameter</b></td><td><code>/v1/users?<b>role=QA&amp;page=2</b></code></td><td>Filter, sort, paginate – after <code>?</code>, joined by <code>&amp;</code></td></tr>
+<tr><td>Headers</td><td><code>Content-Type</code>, <code>Authorization</code></td><td>Metadata about the request/response</td></tr>
+<tr><td>Body / payload</td><td>JSON object</td><td>Data sent (POST/PUT/PATCH) or returned</td></tr>
+</table>
+
+<h3>A.4 REST – what makes an API "RESTful"</h3>
+<p><b>REST</b> (Representational State Transfer) is an architectural style (Roy Fielding, 2000), not a protocol. Key principles:</p>
+<ul>
+<li><b>Client–server</b> – UI and data storage are separated.</li>
+<li><b>Stateless</b> – every request carries everything needed (e.g. the token); the server doesn't remember previous requests.</li>
+<li><b>Resource-based URLs</b> – nouns, not verbs: <code>GET /users/101</code>, not <code>/getUser?id=101</code>.</li>
+<li><b>Uniform interface</b> – standard HTTP methods and status codes.</li>
+<li><b>Cacheable</b> – responses say whether they can be cached.</li>
+<li><b>Layered system</b> – client doesn't know if it talks to a gateway, cache or the real server.</li>
+<li>Usually <b>JSON</b>, but can be XML or others.</li>
+</ul>
+
+<h3>A.5 HTTP methods</h3>
+<table>
+<tr><th>Method</th><th>Purpose (CRUD)</th><th>Body?</th><th>Typical success</th><th>Idempotent?</th><th>Safe?</th></tr>
+<tr><td><b>GET</b></td><td>Read a resource / list</td><td>No</td><td>200</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><b>POST</b></td><td>Create a new resource / trigger an action</td><td>Yes</td><td>201 (or 200)</td><td><b>No</b></td><td>No</td></tr>
+<tr><td><b>PUT</b></td><td><b>Replace</b> the whole resource</td><td>Yes (full object)</td><td>200 / 204</td><td>Yes</td><td>No</td></tr>
+<tr><td><b>PATCH</b></td><td><b>Partially</b> update (only given fields)</td><td>Yes (some fields)</td><td>200 / 204</td><td>Not guaranteed</td><td>No</td></tr>
+<tr><td><b>DELETE</b></td><td>Delete a resource</td><td>Usually no</td><td>200 / 204</td><td>Yes</td><td>No</td></tr>
+<tr><td>HEAD</td><td>Like GET but headers only</td><td>No</td><td>200</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>OPTIONS</td><td>Which methods are allowed (CORS preflight)</td><td>No</td><td>200 / 204</td><td>Yes</td><td>Yes</td></tr>
+</table>
+<ul>
+<li><b>Idempotent</b> = calling it once or 10 times leaves the server in the <i>same state</i>. Two identical POSTs create two orders; two identical PUTs leave one updated user. (Test this – duplicate payment bugs come from here.)</li>
+<li><b>Safe</b> = doesn't change data (GET, HEAD, OPTIONS).</li>
+<li><b>PUT vs PATCH</b>: PUT <code>{"name":"Mohan"}</code> on a user with name+email may <i>remove</i> email (replaced); PATCH changes only the name.</li>
+<li><b>PUT vs POST</b>: POST to a collection creates a new ID (<code>POST /users</code>); PUT targets a known URL (<code>PUT /users/101</code>).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 class="page">A.6 HTTP status codes (very frequently asked)</h2>
+<table>
+<tr><th>Range</th><th>Meaning</th><th>Memory trick</th></tr>
+<tr><td class="code-1">1xx</td><td>Informational – request received, continue</td><td>"Hold on"</td></tr>
+<tr><td class="code-2">2xx</td><td>Success</td><td>"Here you go"</td></tr>
+<tr><td class="code-3">3xx</td><td>Redirection – go somewhere else</td><td>"Go away / look there"</td></tr>
+<tr><td class="code-4">4xx</td><td><b>Client error</b> – the request is wrong</td><td>"You messed up"</td></tr>
+<tr><td class="code-5">5xx</td><td><b>Server error</b> – the server failed</td><td>"I messed up"</td></tr>
+</table>
+
+<table>
+<tr><th>Code</th><th>Name</th><th>When you see it / what to test</th></tr>
+<tr><td class="code-1">100</td><td>Continue</td><td>Large uploads – rare in testing</td></tr>
+<tr><td class="code-1">101</td><td>Switching Protocols</td><td>Upgrade to WebSocket</td></tr>
+<tr><td class="code-2">200</td><td>OK</td><td>Successful GET, PUT, PATCH (with body)</td></tr>
+<tr><td class="code-2">201</td><td>Created</td><td>Successful POST that created a resource; often a <code>Location</code> header</td></tr>
+<tr><td class="code-2">202</td><td>Accepted</td><td>Accepted for async processing (report generation, bulk import) – poll later</td></tr>
+<tr><td class="code-2">204</td><td>No Content</td><td>Success with empty body – typical DELETE or PUT</td></tr>
+<tr><td class="code-3">301 / 308</td><td>Moved Permanently</td><td>Old endpoint moved for good</td></tr>
+<tr><td class="code-3">302 / 307</td><td>Found / Temporary Redirect</td><td>Login redirects, temporary moves</td></tr>
+<tr><td class="code-3">304</td><td>Not Modified</td><td>Cached copy still valid (ETag / If-None-Match)</td></tr>
+<tr><td class="code-4">400</td><td>Bad Request</td><td>Malformed JSON, missing required field, wrong data type</td></tr>
+<tr><td class="code-4">401</td><td><b>Unauthorized</b> (really "unauthenticated")</td><td>No token, expired token, wrong credentials – <i>"who are you?"</i></td></tr>
+<tr><td class="code-4">403</td><td><b>Forbidden</b></td><td>Valid user but no permission (user calling admin API) – <i>"I know you, but you can't"</i></td></tr>
+<tr><td class="code-4">404</td><td>Not Found</td><td>Resource ID doesn't exist, wrong URL</td></tr>
+<tr><td class="code-4">405</td><td>Method Not Allowed</td><td>DELETE on an endpoint that only supports GET</td></tr>
+<tr><td class="code-4">406</td><td>Not Acceptable</td><td>Server can't return the format in <code>Accept</code></td></tr>
+<tr><td class="code-4">408</td><td>Request Timeout</td><td>Client too slow to send the request</td></tr>
+<tr><td class="code-4">409</td><td>Conflict</td><td>Duplicate email/username, version conflict</td></tr>
+<tr><td class="code-4">410</td><td>Gone</td><td>Resource deleted permanently / API version retired</td></tr>
+<tr><td class="code-4">413</td><td>Payload Too Large</td><td>Upload above size limit</td></tr>
+<tr><td class="code-4">415</td><td>Unsupported Media Type</td><td>Wrong <code>Content-Type</code> (sent XML to a JSON API)</td></tr>
+<tr><td class="code-4">422</td><td>Unprocessable Entity</td><td>JSON is valid but business validation fails (age = -5, end date before start date)</td></tr>
+<tr><td class="code-4">429</td><td>Too Many Requests</td><td>Rate limit hit – check <code>Retry-After</code> header</td></tr>
+<tr><td class="code-5">500</td><td>Internal Server Error</td><td>Unhandled exception – <b>always a bug</b> if caused by client input</td></tr>
+<tr><td class="code-5">501</td><td>Not Implemented</td><td>Feature/method not built</td></tr>
+<tr><td class="code-5">502</td><td>Bad Gateway</td><td>Gateway got an invalid response from the backend service</td></tr>
+<tr><td class="code-5">503</td><td>Service Unavailable</td><td>Server down / overloaded / maintenance</td></tr>
+<tr><td class="code-5">504</td><td>Gateway Timeout</td><td>Backend didn't answer the gateway in time</td></tr>
+</table>
+<h4>Classic interview comparisons</h4>
+<ul>
+<li><b>401 vs 403</b> – 401: not authenticated (no/invalid token). 403: authenticated but not allowed.</li>
+<li><b>400 vs 422</b> – 400: request itself is broken (bad JSON, wrong type). 422: well-formed but fails business rules.</li>
+<li><b>200 vs 201 vs 204</b> – OK with body / created / success with no body.</li>
+<li><b>404 vs 410</b> – not found (maybe never existed) / existed but permanently gone.</li>
+<li><b>500 vs 502 vs 503 vs 504</b> – app crashed / gateway got a bad answer / service unavailable / gateway timed out waiting.</li>
+<li><b>Sending invalid input and getting 500 is a defect</b> – the API should validate and return 4xx with a clear message.</li>
+</ul>
+
+<h3>A.7 Important headers</h3>
+<table>
+<tr><th>Header</th><th>Direction</th><th>Purpose</th></tr>
+<tr><td><code>Content-Type</code></td><td>Req &amp; Res</td><td>Format of the body: <code>application/json</code>, <code>application/xml</code>, <code>multipart/form-data</code>, <code>application/x-www-form-urlencoded</code></td></tr>
+<tr><td><code>Accept</code></td><td>Request</td><td>Format the client wants back</td></tr>
+<tr><td><code>Authorization</code></td><td>Request</td><td><code>Bearer &lt;token&gt;</code> or <code>Basic &lt;base64&gt;</code></td></tr>
+<tr><td><code>x-api-key</code> (custom)</td><td>Request</td><td>API key authentication</td></tr>
+<tr><td><code>Cookie</code> / <code>Set-Cookie</code></td><td>Req / Res</td><td>Session handling</td></tr>
+<tr><td><code>Cache-Control</code>, <code>ETag</code>, <code>If-None-Match</code></td><td>Both</td><td>Caching and conditional requests</td></tr>
+<tr><td><code>Location</code></td><td>Response</td><td>URL of the newly created resource (201)</td></tr>
+<tr><td><code>Retry-After</code></td><td>Response</td><td>When to retry after 429/503</td></tr>
+<tr><td><code>X-Request-ID</code> / correlation ID</td><td>Both</td><td>Trace one request through logs – add it to bug reports</td></tr>
+<tr><td>CORS headers (<code>Access-Control-Allow-Origin</code>)</td><td>Response</td><td>Which websites may call the API from a browser</td></tr>
+</table>
+
+<h3>A.8 JSON, XML and JSONPath</h3>
+<pre>{
+  "page": 1,
+  "total": 2,
+  "data": [
+    { "id": 1, "name": "Mohan", "email": "mohan@test.com", "active": true,  "skills": ["Playwright", "Java"] },
+    { "id": 2, "name": "Ravi",  "email": "ravi@test.com",  "active": false, "skills": ["Selenium"] }
+  ],
+  "support": { "url": "https://shop.com/help" }
+}</pre>
+<ul>
+<li>JSON types: <b>object</b> <code>{}</code>, <b>array</b> <code>[]</code>, string, number, boolean, null.</li>
+<li><b>JSONPath</b> (C#: Newtonsoft <code>SelectToken</code> supports it; System.Text.Json uses <code>JsonNode</code> indexers):
+<table>
+<tr><th>JSONPath</th><th>JsonNode (System.Text.Json)</th><th>Result</th></tr>
+<tr><td><code>$.page</code></td><td><code>root["page"]</code></td><td>1</td></tr>
+<tr><td><code>$.data[0].name</code></td><td><code>root["data"][0]["name"]</code></td><td>"Mohan"</td></tr>
+<tr><td><code>$.data[*].name</code></td><td><code>root["data"].AsArray().Select(n =&gt; n["name"])</code></td><td>["Mohan", "Ravi"]</td></tr>
+<tr><td><code>$.data[?(@.id == 2)].email</code></td><td>LINQ <code>.First(n =&gt; (int)n["id"] == 2)["email"]</code></td><td>"ravi@test.com"</td></tr>
+<tr><td><code>$.data[?(@.active == true)].name</code></td><td>LINQ <code>.Where(n =&gt; (bool)n["active"])</code></td><td>["Mohan"]</td></tr>
+<tr><td><code>$.data[0].skills[1]</code></td><td><code>root["data"][0]["skills"][1]</code></td><td>"Java"</td></tr>
+<tr><td><code>$.support.url</code></td><td><code>root["support"]["url"]</code></td><td>nested field</td></tr>
+</table></li>
+<li>XML is used by SOAP and older systems: <code>&lt;user&gt;&lt;id&gt;1&lt;/id&gt;&lt;/user&gt;</code>; in C# read it with <code>XDocument</code> (<code>doc.Root.Element("id").Value</code>).</li>
+</ul>
+
+<h3>A.9 Authentication &amp; authorization</h3>
+<ul>
+<li><b>Authentication</b> = who are you? (login) · <b>Authorization</b> = what are you allowed to do? (roles/permissions).</li>
+</ul>
+<table>
+<tr><th>Type</th><th>How it works</th><th>Header example</th></tr>
+<tr><td>Basic Auth</td><td>username:password Base64-encoded on every request (only over HTTPS; Base64 is not encryption)</td><td><code>Authorization: Basic bW9oYW46cGFzcw==</code></td></tr>
+<tr><td>API key</td><td>Static key per client/app</td><td><code>x-api-key: abc123</code></td></tr>
+<tr><td>Bearer token</td><td>Login once → get token → send it on each call until expiry</td><td><code>Authorization: Bearer eyJ...</code></td></tr>
+<tr><td><b>OAuth 2.0</b></td><td>Authorization framework: the client gets an <b>access token</b> from an authorization server. Flows: <b>Client Credentials</b> (service-to-service – common in API tests), <b>Authorization Code (+PKCE)</b> (user logs in via browser, e.g. "Login with Google"), Refresh Token</td><td><code>Authorization: Bearer &lt;access_token&gt;</code></td></tr>
+<tr><td><b>JWT</b> (JSON Web Token)</td><td>Token format: <code>header.payload.signature</code> (Base64URL). Payload has claims – user id, roles, expiry (<code>exp</code>). Signature prevents tampering</td><td>Sent as Bearer token</td></tr>
+<tr><td>Session cookie</td><td>Server stores session; browser sends cookie</td><td><code>Cookie: SESSIONID=…</code></td></tr>
+</table>
+<p><b>Auth test ideas:</b> no token → 401; expired token → 401; tampered JWT (changed role) → 401; valid token of normal user on admin API → 403; user A reading user B's data by changing the ID → 403/404 (this is <b>BOLA/IDOR</b>, the #1 API security risk in the OWASP API Top 10); token not accepted after logout; refresh token flow works.</p>
+
+<h3 style="break-before: auto">A.10 REST vs SOAP vs GraphQL vs gRPC</h3>
+<table style="break-inside: avoid">
+<tr><th></th><th>REST</th><th>SOAP</th><th>GraphQL</th><th>gRPC</th></tr>
+<tr><td>Type</td><td>Architectural style</td><td>Protocol</td><td>Query language</td><td>RPC framework (Google)</td></tr>
+<tr><td>Format</td><td>JSON (mostly)</td><td>XML only (envelope)</td><td>JSON</td><td>Protocol Buffers (binary)</td></tr>
+<tr><td>Endpoints</td><td>Many (one per resource)</td><td>One, operations in WSDL</td><td>One (<code>/graphql</code>)</td><td>Service methods</td></tr>
+<tr><td>Contract</td><td>OpenAPI (optional)</td><td>WSDL (strict)</td><td>Schema (strict)</td><td>.proto file</td></tr>
+<tr><td>Strength</td><td>Simple, cacheable, widely used</td><td>Enterprise security (WS-Security), banking/legacy</td><td>Client asks exactly the fields it needs</td><td>Very fast, microservice-to-microservice</td></tr>
+<tr><td>Testing note</td><td>Status codes matter</td><td>Faults inside XML, often HTTP 500</td><td>Often HTTP 200 even with errors – check <code>errors</code> array</td><td>Needs gRPC tools (grpcurl, Postman gRPC)</td></tr>
+</table>
+
+<h3>A.11 Swagger / OpenAPI</h3>
+<ul>
+<li><b>OpenAPI Specification</b> (formerly Swagger) describes an API in YAML/JSON: endpoints, methods, parameters, request/response schemas, status codes, auth.</li>
+<li><b>Swagger UI</b> renders it as interactive docs where you can "Try it out".</li>
+<li>For a tester it is the <b>requirement document</b> for the API: derive test cases from it, import it into Postman, generate JSON schemas for validation, and do <b>contract testing</b> (does the real API match the spec?).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 class="page">Part B – Manual API testing</h2>
+
+<h3>B.1 What to test in an API – checklist</h3>
+<table>
+<tr><th>Area</th><th>Checks</th></tr>
+<tr><td>Status code</td><td>Correct code for success and for every error case</td></tr>
+<tr><td>Response body</td><td>Correct values, data types, no missing/extra fields, correct calculations</td></tr>
+<tr><td>Schema / contract</td><td>Matches OpenAPI/JSON schema (required fields, types, formats like email/date)</td></tr>
+<tr><td>Headers</td><td>Content-Type, Location, caching, security headers, no sensitive info (server version)</td></tr>
+<tr><td>Data persistence</td><td>POST/PUT really saved – verify with GET or DB query</td></tr>
+<tr><td>Negative / validation</td><td>Missing required fields, wrong types, invalid formats, empty body, extra unknown fields, special characters, very long strings</td></tr>
+<tr><td>Boundary values</td><td>min-1, min, max, max+1 for lengths and numbers; 0, negative, decimals</td></tr>
+<tr><td>Authentication / authorization</td><td>No/expired/invalid token, roles, access to other users' data (IDOR)</td></tr>
+<tr><td>Error messages</td><td>Clear, consistent format; no stack traces, SQL or internal details</td></tr>
+<tr><td>Idempotency &amp; duplicates</td><td>Repeat PUT/DELETE; duplicate POST (double payment); concurrent updates</td></tr>
+<tr><td>Pagination, filtering, sorting</td><td>page/size limits, last page, invalid page, sort order, filter combinations</td></tr>
+<tr><td>Performance</td><td>Response time SLA, behaviour under load (JMeter), rate limiting (429)</td></tr>
+<tr><td>Security</td><td>SQL/NoSQL injection, XSS in stored fields, HTTPS only, CORS, mass assignment (sending <code>"role":"admin"</code>)</td></tr>
+<tr><td>Integration</td><td>Downstream effects – email sent, order in DB, event published, other services updated</td></tr>
+</table>
+
+<h3>B.2 Test case design – Users API (CRUD)</h3>
+<p>API under test: <code>POST /users</code>, <code>GET /users</code>, <code>GET /users/{id}</code>, <code>PUT /users/{id}</code>, <code>PATCH /users/{id}</code>, <code>DELETE /users/{id}</code>. Required: name (2–50 chars), email (unique, valid). Optional: role (QA/DEV/ADMIN).</p>
+<table>
+<tr><th>#</th><th>Scenario</th><th>Request</th><th>Expected</th></tr>
+<tr><td>1</td><td>Create user with valid data</td><td>POST valid body</td><td>201, id generated, body echoes data, Location header</td></tr>
+<tr><td>2</td><td>Create user – only required fields</td><td>POST name+email</td><td>201, role = default value</td></tr>
+<tr><td>3</td><td>Missing required field (email)</td><td>POST without email</td><td>400, message "email is required"</td></tr>
+<tr><td>4</td><td>Invalid email format</td><td><code>"email":"abc"</code></td><td>400/422</td></tr>
+<tr><td>5</td><td>Duplicate email</td><td>POST same email twice</td><td>409 Conflict</td></tr>
+<tr><td>6</td><td>Boundary – name 1, 2, 50, 51 chars</td><td>POST</td><td>400, 201, 201, 400</td></tr>
+<tr><td>7</td><td>Wrong data type</td><td><code>"name": 123</code></td><td>400</td></tr>
+<tr><td>8</td><td>Invalid enum</td><td><code>"role":"MANAGER"</code></td><td>400</td></tr>
+<tr><td>9</td><td>Mass assignment</td><td><code>"id": 1, "isAdmin": true</code></td><td>Ignored or 400 – never applied</td></tr>
+<tr><td>10</td><td>Malformed JSON / empty body</td><td><code>{"name":</code></td><td>400 (not 500)</td></tr>
+<tr><td>11</td><td>Wrong Content-Type</td><td><code>text/plain</code></td><td>415</td></tr>
+<tr><td>12</td><td>Get user by valid id</td><td>GET /users/101</td><td>200, correct data, schema valid</td></tr>
+<tr><td>13</td><td>Get non-existing id</td><td>GET /users/999999</td><td>404</td></tr>
+<tr><td>14</td><td>Invalid id format</td><td>GET /users/abc</td><td>400 (or 404) – not 500</td></tr>
+<tr><td>15</td><td>List with pagination</td><td>GET /users?page=2&amp;size=10</td><td>200, 10 items, correct page metadata</td></tr>
+<tr><td>16</td><td>Filter &amp; sort</td><td>GET /users?role=QA&amp;sort=name</td><td>Only QA users, sorted by name</td></tr>
+<tr><td>17</td><td>Full update</td><td>PUT /users/101 full body</td><td>200, all fields replaced; GET confirms</td></tr>
+<tr><td>18</td><td>Partial update</td><td>PATCH /users/101 <code>{"role":"DEV"}</code></td><td>200, only role changed</td></tr>
+<tr><td>19</td><td>Update non-existing user</td><td>PUT /users/999999</td><td>404</td></tr>
+<tr><td>20</td><td>Delete user</td><td>DELETE /users/101</td><td>204; then GET → 404</td></tr>
+<tr><td>21</td><td>Delete again</td><td>DELETE /users/101</td><td>404 (or 204) – consistent with spec</td></tr>
+<tr><td>22</td><td>No token</td><td>Any call without Authorization</td><td>401</td></tr>
+<tr><td>23</td><td>Normal user deletes another user</td><td>DELETE with USER token</td><td>403</td></tr>
+<tr><td>24</td><td>SQL injection in query</td><td><code>?name=' OR 1=1--</code></td><td>No data leak, 400 or empty result</td></tr>
+<tr><td>25</td><td>Response time</td><td>GET /users</td><td>&lt; 1 s (as per SLA)</td></tr>
+</table>
+
+<h3>B.2.1 Login API test cases (<code>POST /auth/login</code>)</h3>
+<table>
+<tr><th>Scenario</th><th>Expected</th></tr>
+<tr><td>Valid credentials</td><td>200, token present, token works on a protected API, expiry as configured</td></tr>
+<tr><td>Wrong password / unknown user</td><td>401 with the <b>same generic message</b> (no user enumeration)</td></tr>
+<tr><td>Missing username / password / empty body</td><td>400</td></tr>
+<tr><td>Email in uppercase / with spaces</td><td>As per requirement (usually accepted / trimmed)</td></tr>
+<tr><td>5 wrong attempts</td><td>Account locked or 429</td></tr>
+<tr><td>Response doesn't contain password or hash</td><td>Pass</td></tr>
+<tr><td>SQL injection in username</td><td>401/400, never 200 or 500</td></tr>
+<tr><td>Expired token used later</td><td>401</td></tr>
+<tr><td>Token after logout</td><td>401 (token revoked)</td></tr>
+<tr><td>GET instead of POST</td><td>405</td></tr>
+</table>
+
+<h3 style="break-before: page">B.3 Postman – everything you need</h3>
+<ul>
+<li><b>Collection</b> – folder of requests (e.g. "Users API") – can be shared, versioned, run together.</li>
+<li><b>Environment</b> – set of variables per environment: <code>{{baseUrl}}</code>, <code>{{token}}</code> for QA / staging.</li>
+<li><b>Variable scopes</b> (narrow wins): local → data → environment → collection → global.</li>
+<li><b>Pre-request script</b> – JavaScript that runs <i>before</i> the request (generate data, fetch token).</li>
+<li><b>Tests (post-response script)</b> – JavaScript assertions that run <i>after</i> the response.</li>
+<li><b>Chaining</b> – save a value from one response (token, id) into a variable and use it in the next request.</li>
+<li><b>Collection Runner</b> – run the whole collection, with a <b>CSV/JSON data file</b> for data-driven testing.</li>
+<li><b>Newman</b> – command-line runner for CI (Jenkins/GitHub Actions).</li>
+<li>Others: mock servers, monitors, import OpenAPI/curl, code snippets (generate Java/C#/curl code), authorization helpers (OAuth 2.0), console for debugging.</li>
+</ul>
+
+<h4>Tests tab examples</h4>
+<pre>pm.test("Status code is 201", () => {
+  pm.response.to.have.status(201);
+});
+
+pm.test("Response time below 1000 ms", () => {
+  pm.expect(pm.response.responseTime).to.be.below(1000);
+});
+
+const body = pm.response.json();
+
+pm.test("User created with correct data", () => {
+  pm.expect(body.id).to.be.a("number");
+  pm.expect(body.name).to.eql(pm.environment.get("userName"));
+  pm.expect(body.email).to.include("@");
+});
+
+pm.test("Content-Type is JSON", () => {
+  pm.response.to.have.header("Content-Type");
+  pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json");
+});
+
+<span class="c">// Chaining: save id for the next requests (GET/PUT/DELETE {{userId}})</span>
+pm.environment.set("userId", body.id);
+
+<span class="c">// Schema validation</span>
+const schema = {
+  type: "object",
+  required: ["id", "name", "email"],
+  properties: { id: { type: "number" }, name: { type: "string" }, email: { type: "string" } }
+};
+pm.test("Schema is valid", () => pm.response.to.have.jsonSchema(schema));</pre>
+
+<h4>Login once and reuse the token (chaining)</h4>
+<pre><span class="c">// Tests tab of "POST {{baseUrl}}/auth/login"</span>
+const json = pm.response.json();
+pm.environment.set("token", json.token);
+
+<span class="c">// Every other request: Authorization tab → Bearer Token → {{token}}
+// (or set it once at collection level so all requests inherit it)</span>
+
+<span class="c">// Pre-request script: unique data for each run</span>
+pm.environment.set("userEmail", `qa_${Date.now()}@test.com`);
+pm.environment.set("userName", pm.variables.replaceIn("{{$randomFirstName}}"));</pre>
+
+<h4>Data-driven &amp; CI with Newman</h4>
+<pre><span class="c"># users.csv</span>
+name,email,expectedStatus
+Mohan,mohan@test.com,201
+,blank@test.com,400
+Ravi,invalid-email,400
+
+<span class="c"># In the request body use {{name}}, {{email}}; in Tests:
+# pm.response.to.have.status(Number(pm.iterationData.get("expectedStatus")));</span>
+
+npm install -g newman newman-reporter-htmlextra
+newman run Users.postman_collection.json -e QA.postman_environment.json \
+       -d users.csv -r cli,htmlextra,junit --reporter-junit-export results/newman.xml</pre>
+
+<h3>B.4 curl – quick API calls from the terminal</h3>
+<pre>curl -i https://api.shop.com/v1/users/101 -H "Authorization: Bearer $TOKEN"     <span class="c"># -i shows headers</span>
+
+curl -X POST https://api.shop.com/v1/users \
+     -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
+     -d '{"name":"Mohan","email":"mohan@test.com"}'
+
+curl -X DELETE https://api.shop.com/v1/users/101 -H "Authorization: Bearer $TOKEN" -w "%{http_code}\n"</pre>
+<p>Tip: Postman → Code → cURL, and browser DevTools → Network → right-click a request → <i>Copy as cURL</i>. Attach the curl command to bug reports so developers can reproduce in seconds.</p>
+
+<h3>B.5 How to write an API bug report</h3>
+<ul>
+<li><b>Title:</b> "POST /v1/users returns 500 when email contains a plus sign".</li>
+<li><b>Environment</b> (QA/staging, build/version), <b>endpoint and method</b>.</li>
+<li><b>Request</b>: headers (mask tokens), body – or the curl command.</li>
+<li><b>Expected</b> vs <b>actual</b>: status code + response body.</li>
+<li><b>Correlation / request ID</b> and timestamp so devs can find server logs.</li>
+<li>Frequency, impact, and the related requirement/spec line.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 class="page">Part C – API automation in C# (RestSharp + NUnit)</h2>
+
+<h3>C.1 Choosing the tool – what to say when asked "why RestSharp?"</h3>
+<table>
+<tr><th>Option</th><th>What it is</th><th>Pros</th><th>Cons</th><th>Use when</th></tr>
+<tr><td><b>RestSharp</b></td><td>Popular open-source REST client for .NET</td><td>Simple fluent API, built-in JSON (de)serialization, authenticators (Basic, JWT/Bearer, OAuth), easy params/files, doesn't throw on 4xx/5xx with <code>Execute*</code></td><td>Extra dependency; breaking changes between major versions (v107 rewrote it on top of HttpClient)</td><td><b>Default choice for C# API test frameworks</b></td></tr>
+<tr><td>HttpClient</td><td>Built into .NET</td><td>No dependency, full control, fastest, used by developers</td><td>More boilerplate (serialization, headers by hand)</td><td>Teams that want zero dependencies or share code with devs</td></tr>
+<tr><td>Flurl</td><td>Fluent URL builder + HTTP client</td><td>Very readable chaining, built-in <code>HttpTest</code> for mocking</td><td>Smaller community</td><td>Fluent style lovers</td></tr>
+<tr><td>Refit</td><td>Turns a C# interface into a typed REST client</td><td>Strongly typed, very little code</td><td>Less flexible for negative tests (malformed bodies, odd headers)</td><td>Typed clients, contract-style tests</td></tr>
+<tr><td>Playwright .NET <code>APIRequestContext</code></td><td>API calls inside Playwright</td><td>Same tool for UI + API, shares cookies with browser</td><td>Less feature-rich for pure API suites</td><td>Hybrid UI + API tests</td></tr>
+<tr><td>Postman + Newman</td><td>GUI tool + CLI runner</td><td>Fast to start, great for manual and exploratory testing</td><td>JavaScript tests, harder to maintain at scale, weak reuse</td><td>Manual testing, quick smoke collections</td></tr>
+<tr><td>REST Assured</td><td>Java library (given/when/then)</td><td>Very expressive validation DSL</td><td>Java only</td><td>Java stacks (see the Java edition)</td></tr>
+</table>
+<div class="box say">"For a C# stack I use RestSharp with NUnit. RestSharp gives a clean request/response model, automatic JSON serialization with System.Text.Json, and authenticators out of the box, and its <code>Execute</code> methods don't throw on 4xx/5xx – which is exactly what you want in testing, because negative tests must inspect error responses. NUnit gives TestCase/TestCaseSource for data-driven tests, categories for smoke/regression, and parallel execution. If the team prefers no extra dependency I can do the same with HttpClient; and I've also used REST Assured in Java – the concepts are the same."</div>
+
+<h4>REST Assured (Java) ↔ RestSharp (C#) – concept mapping</h4>
+<table>
+<tr><th>Concept</th><th>REST Assured (Java)</th><th>RestSharp + NUnit (C#)</th></tr>
+<tr><td>Test runner</td><td>TestNG / JUnit</td><td>NUnit (also xUnit, MSTest)</td></tr>
+<tr><td>Build / packages</td><td>Maven <code>pom.xml</code></td><td>.NET SDK <code>.csproj</code> + NuGet</td></tr>
+<tr><td>Base URL</td><td><code>given().baseUri(url)</code></td><td><code>new RestClient(new RestClientOptions(url))</code></td></tr>
+<tr><td>Path param</td><td><code>.pathParam("id", 1)</code></td><td><code>.AddUrlSegment("id", 1)</code></td></tr>
+<tr><td>Query param</td><td><code>.queryParam("role", "QA")</code></td><td><code>.AddQueryParameter("role", "QA")</code></td></tr>
+<tr><td>Header</td><td><code>.header("k", "v")</code></td><td><code>.AddHeader("k", "v")</code></td></tr>
+<tr><td>JSON body</td><td><code>.body(user)</code></td><td><code>.AddJsonBody(user)</code></td></tr>
+<tr><td>Send</td><td><code>.post("/users")</code></td><td><code>await client.ExecuteAsync(request)</code> (method set on RestRequest)</td></tr>
+<tr><td>Status</td><td><code>.then().statusCode(201)</code></td><td><code>Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.Created))</code></td></tr>
+<tr><td>Body field</td><td><code>.body("name", equalTo("Mohan"))</code></td><td><code>res.Data!.Name</code> or <code>JsonNode</code> / <code>JObject.SelectToken</code></td></tr>
+<tr><td>Deserialize</td><td><code>.extract().as(User.class)</code></td><td><code>ExecuteAsync&lt;User&gt;</code> → <code>res.Data</code></td></tr>
+<tr><td>Reusable spec</td><td>RequestSpecBuilder</td><td>Shared <code>RestClient</code> + <code>RestClientOptions</code> + default headers / base client class</td></tr>
+<tr><td>Data-driven</td><td>@DataProvider</td><td><code>[TestCase]</code>, <code>[TestCaseSource]</code></td></tr>
+<tr><td>Groups</td><td>TestNG groups</td><td><code>[Category("Smoke")]</code></td></tr>
+<tr><td>Setup/teardown</td><td>@BeforeClass / @AfterClass</td><td><code>[OneTimeSetUp]</code> / <code>[OneTimeTearDown]</code>, <code>[SetUp]</code> / <code>[TearDown]</code></td></tr>
+<tr><td>Fake data</td><td>Datafaker</td><td>Bogus</td></tr>
+<tr><td>Schema validation</td><td>json-schema-validator</td><td>NJsonSchema</td></tr>
+<tr><td>Run</td><td><code>mvn test -Denv=qa</code></td><td><code>dotnet test --filter Category=Smoke</code></td></tr>
+</table>
+
+<h3>C.2 Setup – create the project</h3>
+<pre>dotnet new nunit -n Shop.ApiTests          <span class="c"># NUnit test project (.NET 8)</span>
+cd Shop.ApiTests
+dotnet add package RestSharp
+dotnet add package Bogus                                         <span class="c"># fake test data</span>
+dotnet add package NJsonSchema                                   <span class="c"># JSON schema validation</span>
+dotnet add package Newtonsoft.Json                               <span class="c"># optional: JObject + JSONPath (SelectToken)</span>
+dotnet add package Microsoft.Extensions.Configuration.Json      <span class="c"># appsettings.json</span>
+dotnet add package Microsoft.Extensions.Configuration.EnvironmentVariables
+dotnet add package Allure.NUnit                                  <span class="c"># reporting (or ExtentReports)</span>
+dotnet add package JunitXml.TestLogger                           <span class="c"># JUnit XML for Jenkins</span></pre>
+<p>The template already adds <code>NUnit</code>, <code>NUnit3TestAdapter</code> and <code>Microsoft.NET.Test.Sdk</code>. Common <code>using</code>s:</p>
+<pre>using System.Net;                 // HttpStatusCode
+using System.Text.Json.Nodes;     // JsonNode
+using NUnit.Framework;
+using RestSharp;
+using RestSharp.Authenticators;</pre>
+
+<h4>Key RestSharp objects</h4>
+<ul>
+<li><b>RestClientOptions</b> – base URL, timeout, authenticator, default behaviour.</li>
+<li><b>RestClient</b> – sends requests. Create it <b>once and reuse it</b> (it wraps HttpClient; creating one per request wastes sockets). It's thread-safe.</li>
+<li><b>RestRequest</b> – resource path, method, parameters, headers, body.</li>
+<li><b>RestResponse / RestResponse&lt;T&gt;</b> – <code>StatusCode</code>, <code>Content</code> (raw string), <code>Data</code> (deserialized T), <code>Headers</code>, <code>ContentType</code>, <code>IsSuccessful</code>, <code>ErrorMessage</code>, <code>ErrorException</code>.</li>
+<li><b>Execute vs Get/Post helpers:</b> <code>ExecuteAsync</code>, <code>ExecuteGetAsync</code>, <code>ExecutePostAsync</code> … return the response even for 4xx/5xx – <b>use these in tests</b>. The short helpers <code>GetAsync&lt;T&gt;</code>, <code>PostAsync&lt;T&gt;</code> throw on failure status codes – fine for setup steps, wrong for negative tests.</li>
+</ul>
+
+<h3>C.3 First tests – GET, POST, PUT, PATCH, DELETE</h3>
+<pre>public class User
+{
+    public int? Id { get; set; }
+    public string? Name { get; set; }
+    public string? Email { get; set; }
+    public string? Role { get; set; }
+}
+
+[TestFixture]
+public class UserCrudTests
+{
+    private RestClient _client = null!;
+
+    [OneTimeSetUp]
+    public void Init()
+    {
+        var token = Environment.GetEnvironmentVariable("API_TOKEN")!;
+        _client = new RestClient(new RestClientOptions("https://api.shop.com/v1")
+        {
+            Authenticator = new JwtAuthenticator(token),        <span class="c">// adds "Authorization: Bearer &lt;token&gt;"</span>
+            Timeout = TimeSpan.FromSeconds(30)
+        });
+    }
+
+    [OneTimeTearDown]
+    public void Cleanup() => _client.Dispose();
+
+    [Test]
+    public async Task GetUserById_Returns200()
+    {
+        var request = new RestRequest("users/{id}").AddUrlSegment("id", 101);
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        RestResponse&lt;User&gt; response = await _client.ExecuteGetAsync&lt;User&gt;(request);
+        sw.Stop();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(response.ContentType, Does.Contain("application/json"));
+            Assert.That(response.Data!.Id, Is.EqualTo(101));
+            Assert.That(response.Data.Email, Does.Contain("@"));
+            Assert.That(sw.ElapsedMilliseconds, Is.LessThan(2000));     <span class="c">// response time</span>
+        });
+    }
+
+    [Test]
+    public async Task ListUsers_FilterByRole()
+    {
+        var request = new RestRequest("users")
+            .AddQueryParameter("role", "QA")
+            .AddQueryParameter("page", "1");
+
+        var response = await _client.ExecuteGetAsync(request);
+        var users = JsonNode.Parse(response.Content!)!["data"]!.AsArray();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(users, Is.Not.Empty);
+        Assert.That(users.Select(u => u!["role"]!.GetValue&lt;string&gt;()), Is.All.EqualTo("QA"));
+    }
+
+    [Test]
+    public async Task CreateUser_Returns201()
+    {
+        var newUser = new User { Name = "Mohan", Email = $"mohan.{Guid.NewGuid():N}@test.com", Role = "QA" };
+        var request = new RestRequest("users", Method.Post).AddJsonBody(newUser);
+
+        var response = await _client.ExecuteAsync&lt;User&gt;(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That(response.Data!.Id, Is.Not.Null);
+        Assert.That(response.Data.Name, Is.EqualTo("Mohan"));
+        Assert.That(response.Headers!.Any(h => h.Name == "Location"), Is.True);
+    }
+
+    [Test]
+    public async Task UpdateUser_Put_ReplacesResource()
+    {
+        var request = new RestRequest("users/{id}", Method.Put)
+            .AddUrlSegment("id", 101)
+            .AddJsonBody(new User { Name = "Mohan K", Email = "mohan.k@test.com", Role = "DEV" });
+
+        var response = await _client.ExecuteAsync&lt;User&gt;(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Data!.Role, Is.EqualTo("DEV"));
+    }
+
+    [Test]
+    public async Task UpdateUser_Patch_ChangesOnlyRole()
+    {
+        var request = new RestRequest("users/{id}", Method.Patch)
+            .AddUrlSegment("id", 101)
+            .AddJsonBody(new { role = "ADMIN" });               <span class="c">// anonymous object – only this field</span>
+
+        var response = await _client.ExecuteAsync&lt;User&gt;(request);
+        Assert.That(response.Data!.Role, Is.EqualTo("ADMIN"));
+    }
+
+    [Test]
+    public async Task DeleteUser_Returns204()
+    {
+        var request = new RestRequest("users/{id}", Method.Delete).AddUrlSegment("id", 101);
+        var response = await _client.ExecuteAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+    }
+}</pre>
+<p><b>Other request types:</b> raw JSON string – <code>.AddStringBody(json, ContentType.Json)</code>; form data – <code>.AddParameter("k", "v")</code> on a POST; file upload – <code>.AddFile("file", "TestData/resume.pdf")</code>; header – <code>.AddHeader("x-api-key", key)</code>; cookie – <code>.AddCookie("SESSIONID", id, "/", "api.shop.com")</code>.</p>
+
+<h3>C.4 Assertions, JSON parsing and logging</h3>
+<h4>NUnit constraint model (NUnit 4 style)</h4>
+<pre>Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+Assert.That(response.IsSuccessful, Is.True);
+Assert.That(user.Name, Is.Not.Null.And.Not.Empty);
+Assert.That(user.Email, Does.EndWith("@test.com"));
+Assert.That(users, Has.Count.EqualTo(10));
+Assert.That(names, Does.Contain("Mohan"));
+Assert.That(names, Is.Unique);
+Assert.That(names, Is.Ordered);                         <span class="c">// sorted ascending</span>
+Assert.That(ids, Is.All.GreaterThan(0));
+Assert.That(total, Is.InRange(1, 100));
+
+Assert.Multiple(() => { /* several asserts – all reported, like soft asserts */ });</pre>
+<p class="muted">NUnit 4 moved the classic <code>Assert.AreEqual</code> style to <code>ClassicAssert</code> – the constraint model <code>Assert.That(actual, Is.EqualTo(expected))</code> is the recommended style. FluentAssertions (<code>user.Name.Should().Be("Mohan")</code>) is also popular, but version 8 changed to a commercial licence – check with your company; Shouldly is a free alternative.</p>
+
+<h4>Reading JSON without a model class</h4>
+<pre><span class="c">// System.Text.Json (built in)</span>
+JsonNode root = JsonNode.Parse(response.Content!)!;
+int page          = root["page"]!.GetValue&lt;int&gt;();
+string firstEmail = root["data"]![0]!["email"]!.GetValue&lt;string&gt;();
+var names         = root["data"]!.AsArray().Select(u => u!["name"]!.GetValue&lt;string&gt;()).ToList();
+
+<span class="c">// Newtonsoft.Json – supports JSONPath queries</span>
+JObject obj = JObject.Parse(response.Content!);
+string email     = (string)obj.SelectToken("$.data[0].email")!;
+var activeNames  = obj.SelectTokens("$.data[?(@.active == true)].name").Select(t => (string)t!).ToList();
+string ravi      = (string)obj.SelectToken("$.data[?(@.id == 2)].email")!;</pre>
+
+<h4>Headers and logging</h4>
+<pre>string? requestId = response.Headers!.FirstOrDefault(h => h.Name == "X-Request-ID")?.Value?.ToString();
+string? contentType = response.ContentType;
+
+<span class="c">// Simple logging – attach to the NUnit output (shows in reports and CI logs)</span>
+TestContext.Out.WriteLine($"{request.Method} {_client.BuildUri(request)} → {(int)response.StatusCode}");
+TestContext.Out.WriteLine(response.Content);
+
+<span class="c">// Transport errors (DNS, timeout, SSL) – no HTTP status at all</span>
+if (response.ResponseStatus != ResponseStatus.Completed)
+    Assert.Fail($"Request failed: {response.ErrorMessage}");</pre>
+
+<h3>C.5 Models and serialization</h3>
+<ul>
+<li><b>Serialization</b> = C# object → JSON (request). <b>Deserialization</b> = JSON → C# object (response). RestSharp uses <b>System.Text.Json</b> by default with camelCase names (<code>Name</code> ↔ <code>"name"</code>). Newtonsoft can be plugged in with <code>RestSharp.Serializers.NewtonsoftJson</code>.</li>
+<li>Use <code>[JsonPropertyName("first_name")]</code> when the JSON name differs; nullable properties so missing fields are visible; <b>records</b> for immutable request bodies.</li>
+</ul>
+<pre>public record LoginRequest(string Username, string Password);
+public record LoginResponse(string Token, int ExpiresIn);
+public record ErrorResponse(string Message, string? Code);
+
+public class User
+{
+    public int? Id { get; set; }
+    public string? Name { get; set; }
+    public string? Email { get; set; }
+    public string? Role { get; set; }
+    [JsonPropertyName("created_at")] public DateTime? CreatedAt { get; set; }
+}
+
+<span class="c">// List response {"data":[...]} → wrapper class</span>
+public class PagedResponse&lt;T&gt; { public int Page { get; set; } public int Total { get; set; } public List&lt;T&gt; Data { get; set; } = new(); }
+var res = await client.ExecuteGetAsync&lt;PagedResponse&lt;User&gt;&gt;(new RestRequest("users"));
+List&lt;User&gt; users = res.Data!.Data;
+
+<span class="c">// Error body for negative tests – deserialize Content manually</span>
+var error = JsonSerializer.Deserialize&lt;ErrorResponse&gt;(response.Content!, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });</pre>
+
+<h3>C.6 Authentication in RestSharp</h3>
+<pre>new RestClientOptions(url) { Authenticator = new HttpBasicAuthenticator("user", "pass") };   <span class="c">// Basic</span>
+new RestClientOptions(url) { Authenticator = new JwtAuthenticator(token) };                  <span class="c">// Bearer</span>
+new RestClientOptions(url) { Authenticator = new OAuth2AuthorizationRequestHeaderAuthenticator(token, "Bearer") };
+request.AddHeader("x-api-key", apiKey);                                                       <span class="c">// API key</span>
+request.AddHeader("Authorization", $"Bearer {token}");                                        <span class="c">// manual, per request</span>
+
+<span class="c">// OAuth 2.0 client credentials – get a token first</span>
+var authClient = new RestClient("https://auth.shop.com");
+var tokenRequest = new RestRequest("oauth2/token", Method.Post)
+    .AddParameter("grant_type", "client_credentials")                 <span class="c">// form-urlencoded body</span>
+    .AddParameter("client_id", Environment.GetEnvironmentVariable("CLIENT_ID"))
+    .AddParameter("client_secret", Environment.GetEnvironmentVariable("CLIENT_SECRET"));
+var tokenResponse = await authClient.ExecuteAsync(tokenRequest);
+string accessToken = JsonNode.Parse(tokenResponse.Content!)!["access_token"]!.GetValue&lt;string&gt;();</pre>
+
+<h3>C.7 JSON schema validation (NJsonSchema)</h3>
+<div class="file">Schemas/user-schema.json (Copy to Output Directory = Copy if newer)</div>
+<pre>{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["id", "name", "email"],
+  "properties": {
+    "id":    { "type": "integer" },
+    "name":  { "type": "string", "minLength": 2, "maxLength": 50 },
+    "email": { "type": "string", "format": "email" },
+    "role":  { "type": "string", "enum": ["QA", "DEV", "ADMIN"] }
+  },
+  "additionalProperties": false
+}</pre>
+<pre>public static class SchemaValidator
+{
+    public static async Task AssertMatchesSchemaAsync(string json, string schemaFile)
+    {
+        var schema = await JsonSchema.FromFileAsync(Path.Combine(AppContext.BaseDirectory, "Schemas", schemaFile));
+        var errors = schema.Validate(json);
+        Assert.That(errors, Is.Empty, string.Join(Environment.NewLine, errors.Select(e => $"{e.Path}: {e.Kind}")));
+    }
+}
+
+await SchemaValidator.AssertMatchesSchemaAsync(response.Content!, "user-schema.json");</pre>
+
+<h3>C.8 Chaining – end-to-end CRUD flow</h3>
+<pre>[Test]
+public async Task User_Lifecycle()
+{
+    var newUser = UserFactory.Random();
+
+    var created = await _client.ExecuteAsync&lt;User&gt;(new RestRequest("users", Method.Post).AddJsonBody(newUser));
+    Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+    int id = created.Data!.Id!.Value;                                                         <span class="c">// 1. create</span>
+
+    var read = await _client.ExecuteGetAsync&lt;User&gt;(new RestRequest("users/{id}").AddUrlSegment("id", id));
+    Assert.That(read.Data!.Email, Is.EqualTo(newUser.Email));                                 <span class="c">// 2. read</span>
+
+    var patched = await _client.ExecuteAsync&lt;User&gt;(new RestRequest("users/{id}", Method.Patch)
+        .AddUrlSegment("id", id).AddJsonBody(new { role = "DEV" }));
+    Assert.That(patched.Data!.Role, Is.EqualTo("DEV"));                                       <span class="c">// 3. update</span>
+
+    var deleted = await _client.ExecuteAsync(new RestRequest("users/{id}", Method.Delete).AddUrlSegment("id", id));
+    Assert.That(deleted.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));                    <span class="c">// 4. delete</span>
+
+    var gone = await _client.ExecuteGetAsync(new RestRequest("users/{id}").AddUrlSegment("id", id));
+    Assert.That(gone.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));                        <span class="c">// 5. verify</span>
+}</pre>
+
+<h3>C.9 Data-driven tests – TestCase and TestCaseSource</h3>
+<pre><span class="c">// Inline values</span>
+[TestCase("M",   HttpStatusCode.BadRequest)]
+[TestCase("Mo",  HttpStatusCode.Created)]
+[TestCase("Mohan Kumar Pentyala Mohan Kumar Pentyala Mohan Ku", HttpStatusCode.Created)]   <span class="c">// 50 chars</span>
+[TestCase("Mohan Kumar Pentyala Mohan Kumar Pentyala Mohan Kum", HttpStatusCode.BadRequest)] <span class="c">// 51 chars</span>
+public async Task CreateUser_NameLengthBoundaries(string name, HttpStatusCode expected) { ... }
+
+<span class="c">// Objects from a method (or from a JSON/CSV file)</span>
+private static IEnumerable&lt;TestCaseData&gt; InvalidUsers()
+{
+    yield return new TestCaseData(new User { Name = "Mohan", Role = "QA" }, "email is required").SetName("Missing email");
+    yield return new TestCaseData(new User { Name = "Mohan", Email = "abc", Role = "QA" }, "email must be valid").SetName("Invalid email");
+    yield return new TestCaseData(new User { Name = "Mohan", Email = "m@test.com", Role = "CEO" }, "role must be one of").SetName("Invalid role");
+}
+
+[TestCaseSource(nameof(InvalidUsers))]
+public async Task CreateUser_InvalidData_Returns400(User body, string expectedMessage)
+{
+    var response = await _client.ExecuteAsync(new RestRequest("users", Method.Post).AddJsonBody(body));
+    Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    Assert.That(response.Content, Does.Contain(expectedMessage));
+}
+
+<span class="c">// Reading test data from a JSON file</span>
+private static IEnumerable&lt;TestCaseData&gt; UsersFromFile() =>
+    JsonSerializer.Deserialize&lt;List&lt;User&gt;&gt;(File.ReadAllText("TestData/users.json"),
+        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!
+    .Select(u => new TestCaseData(u).SetName($"Create {u.Name}"));</pre>
+
+<!-- ============================================================ -->
+<h2 class="page">C.10 Framework design – structure + full code (C#)</h2>
+
+<h3>Solution structure</h3>
+<pre>Shop.ApiTests/
+├── Shop.ApiTests.csproj                 <span class="c"># packages + copy config/schemas to output</span>
+├── appsettings.json                     <span class="c"># defaults</span>
+├── appsettings.qa.json                  <span class="c"># per environment (TEST_ENV=qa|staging)</span>
+├── appsettings.staging.json
+├── AssemblyInfo.cs                      <span class="c"># parallel settings</span>
+├── Config/TestSettings.cs               <span class="c"># reads appsettings + environment variables</span>
+├── Clients/
+│   ├── ApiClientProvider.cs             <span class="c"># ONE shared RestClient</span>
+│   ├── BaseApiClient.cs                 <span class="c"># auth header, send + log</span>
+│   ├── AuthClient.cs
+│   └── UserClient.cs                    <span class="c"># one client per resource</span>
+├── Auth/TokenManager.cs                 <span class="c"># login once, cache, refresh (thread-safe)</span>
+├── Models/User.cs  LoginRequest.cs  LoginResponse.cs  ErrorResponse.cs  PagedResponse.cs
+├── Data/UserFactory.cs                  <span class="c"># Bogus – unique test data</span>
+├── Helpers/SchemaValidator.cs  ApiLogger.cs
+├── Schemas/user-schema.json
+├── TestData/users.json
+├── Tests/
+│   ├── Base/BaseTest.cs                 <span class="c"># shared clients + cleanup</span>
+│   ├── Auth/LoginTests.cs
+│   └── Users/CreateUserTests.cs  GetUserTests.cs  UserLifecycleTests.cs
+├── Features/Users.feature               <span class="c"># optional BDD (Reqnroll)</span>
+├── StepDefinitions/UserSteps.cs
+├── Jenkinsfile  /  azure-pipelines.yml
+└── bin/…/allure-results                 <span class="c"># report output</span></pre>
+
+<h3>The 90-second "explain your C# API framework" answer</h3>
+<div class="box say">"It's a .NET 8 NUnit project using RestSharp, built in layers.
+<b>Configuration</b> – <code>appsettings.json</code> plus one file per environment, chosen by the <code>TEST_ENV</code> variable; secrets like the password come from environment variables that Jenkins or Azure DevOps inject, never from the repo.
+<b>Client layer</b> – a single shared <code>RestClient</code> (it's thread-safe and should be reused), a <code>BaseApiClient</code> that adds the bearer token and logs every request and response, and one client class per resource like <code>UserClient</code> with Create, Get, Update, Patch, Delete methods. Tests never build URLs themselves.
+<b>Auth</b> – a <code>TokenManager</code> logs in once, caches the token and refreshes it before expiry, protected with a <code>SemaphoreSlim</code> for parallel runs.
+<b>Models</b> – C# classes and records serialised with System.Text.Json; <b>Bogus</b> generates unique data so parallel tests never collide.
+<b>Tests</b> – NUnit fixtures with categories Smoke and Regression, <code>TestCase</code>/<code>TestCaseSource</code> for data-driven negative tests, NJsonSchema for contract checks, <code>Assert.Multiple</code> for field checks, and cleanup in <code>OneTimeTearDown</code>.
+<b>Execution</b> – <code>dotnet test --filter Category=Smoke</code>; fixtures run in parallel; Jenkins or Azure DevOps runs smoke on every build and regression nightly, publishes JUnit/TRX results and the Allure report. Business-readable scenarios can be written in Reqnroll on top of the same clients."</div>
+
+<h3>Project file and configuration</h3>
+<div class="file">Shop.ApiTests.csproj (relevant parts)</div>
+<pre>&lt;PropertyGroup&gt;
+  &lt;TargetFramework&gt;net8.0&lt;/TargetFramework&gt;
+  &lt;Nullable&gt;enable&lt;/Nullable&gt;
+  &lt;ImplicitUsings&gt;enable&lt;/ImplicitUsings&gt;
+&lt;/PropertyGroup&gt;
+&lt;ItemGroup&gt;
+  &lt;None Update="appsettings*.json" CopyToOutputDirectory="PreserveNewest" /&gt;
+  &lt;None Update="Schemas\**\*" CopyToOutputDirectory="PreserveNewest" /&gt;
+  &lt;None Update="TestData\**\*" CopyToOutputDirectory="PreserveNewest" /&gt;
+&lt;/ItemGroup&gt;</pre>
+
+<div class="file">appsettings.qa.json</div>
+<pre>{
+  "Api": {
+    "BaseUrl": "https://qa-api.shop.com/v1",
+    "Username": "qa.automation@shop.com",
+    "TimeoutSeconds": 30
+  }
+}
+<span class="c">// Password is NOT here – set environment variable  Api__Password  (double underscore = "Api:Password")</span></pre>
+
+<div class="file">Config/TestSettings.cs</div>
+<pre>public static class TestSettings
+{
+    public static string Env => Environment.GetEnvironmentVariable("TEST_ENV") ?? "qa";
+
+    private static readonly IConfigurationRoot Config = new ConfigurationBuilder()
+        .SetBasePath(AppContext.BaseDirectory)
+        .AddJsonFile("appsettings.json", optional: false)
+        .AddJsonFile($"appsettings.{Env}.json", optional: true)
+        .AddEnvironmentVariables()                       <span class="c">// env variables override files</span>
+        .Build();
+
+    public static string BaseUrl  => Config["Api:BaseUrl"]!;
+    public static string Username => Config["Api:Username"]!;
+    public static string Password => Config["Api:Password"]
+        ?? throw new InvalidOperationException("Set the Api__Password environment variable");
+    public static int TimeoutSeconds => int.Parse(Config["Api:TimeoutSeconds"] ?? "30");
+}</pre>
+
+<div class="file">AssemblyInfo.cs</div>
+<pre>[assembly: Parallelizable(ParallelScope.Fixtures)]   <span class="c">// test classes run in parallel</span>
+[assembly: LevelOfParallelism(4)]                    <span class="c">// 4 worker threads</span></pre>
+
+<h3>Clients, auth and helpers</h3>
+<div class="file">Clients/ApiClientProvider.cs</div>
+<pre>public static class ApiClientProvider
+{
+    private static readonly Lazy&lt;RestClient&gt; Lazy = new(() =>
+        new RestClient(new RestClientOptions(TestSettings.BaseUrl)
+        {
+            Timeout = TimeSpan.FromSeconds(TestSettings.TimeoutSeconds)
+        }));
+
+    public static RestClient Client => Lazy.Value;      <span class="c">// one instance for the whole run</span>
+}</pre>
+
+<div class="file">Clients/AuthClient.cs</div>
+<pre>public static class AuthClient
+{
+    public static Task&lt;RestResponse&lt;LoginResponse&gt;&gt; LoginAsync(string username, string password)
+    {
+        var request = new RestRequest("auth/login", Method.Post)
+            .AddJsonBody(new LoginRequest(username, password));
+        return ApiClientProvider.Client.ExecuteAsync&lt;LoginResponse&gt;(request);
+    }
+}</pre>
+
+<div class="file">Auth/TokenManager.cs</div>
+<pre>public static class TokenManager
+{
+    private static readonly SemaphoreSlim Lock = new(1, 1);
+    private static string? _token;
+    private static DateTime _expiresAtUtc = DateTime.MinValue;
+
+    public static async Task&lt;string&gt; GetTokenAsync()
+    {
+        await Lock.WaitAsync();                                     <span class="c">// only one thread logs in</span>
+        try
+        {
+            if (_token is null || DateTime.UtcNow &gt;= _expiresAtUtc.AddSeconds(-60))
+            {
+                var res = await AuthClient.LoginAsync(TestSettings.Username, TestSettings.Password);
+                if (res.StatusCode != HttpStatusCode.OK || res.Data is null)
+                    throw new InvalidOperationException($"Login failed: {(int)res.StatusCode} {res.Content}");
+
+                _token = res.Data.Token;
+                _expiresAtUtc = DateTime.UtcNow.AddSeconds(res.Data.ExpiresIn);
+            }
+            return _token;
+        }
+        finally
+        {
+            Lock.Release();
+        }
+    }
+}</pre>
+
+<div class="file">Clients/BaseApiClient.cs</div>
+<pre>public abstract class BaseApiClient
+{
+    protected static RestClient Client =&gt; ApiClientProvider.Client;
+
+    protected static async Task&lt;RestRequest&gt; AuthorizedAsync(string resource, Method method = Method.Get)
+    {
+        var token = await TokenManager.GetTokenAsync();
+        return new RestRequest(resource, method).AddHeader("Authorization", $"Bearer {token}");
+    }
+
+    protected static async Task&lt;RestResponse&lt;T&gt;&gt; SendAsync&lt;T&gt;(RestRequest request)
+    {
+        var response = await Client.ExecuteAsync&lt;T&gt;(request);     <span class="c">// never throws on 4xx/5xx</span>
+        ApiLogger.Log(Client, request, response);
+        return response;
+    }
+
+    protected static async Task&lt;RestResponse&gt; SendAsync(RestRequest request)
+    {
+        var response = await Client.ExecuteAsync(request);
+        ApiLogger.Log(Client, request, response);
+        return response;
+    }
+}</pre>
+
+<div class="file">Clients/UserClient.cs</div>
+<pre>public class UserClient : BaseApiClient
+{
+    public async Task&lt;RestResponse&lt;User&gt;&gt; CreateAsync(User user) =&gt;
+        await SendAsync&lt;User&gt;((await AuthorizedAsync("users", Method.Post)).AddJsonBody(user));
+
+    public async Task&lt;RestResponse&lt;User&gt;&gt; GetByIdAsync(int id) =&gt;
+        await SendAsync&lt;User&gt;((await AuthorizedAsync("users/{id}")).AddUrlSegment("id", id));
+
+    public async Task&lt;RestResponse&lt;PagedResponse&lt;User&gt;&gt;&gt; ListAsync(IDictionary&lt;string, string&gt;? query = null)
+    {
+        var request = await AuthorizedAsync("users");
+        foreach (var (key, value) in query ?? new Dictionary&lt;string, string&gt;())
+            request.AddQueryParameter(key, value);
+        return await SendAsync&lt;PagedResponse&lt;User&gt;&gt;(request);
+    }
+
+    public async Task&lt;RestResponse&lt;User&gt;&gt; UpdateAsync(int id, User user) =&gt;
+        await SendAsync&lt;User&gt;((await AuthorizedAsync("users/{id}", Method.Put)).AddUrlSegment("id", id).AddJsonBody(user));
+
+    public async Task&lt;RestResponse&lt;User&gt;&gt; PatchAsync(int id, object fields) =&gt;
+        await SendAsync&lt;User&gt;((await AuthorizedAsync("users/{id}", Method.Patch)).AddUrlSegment("id", id).AddJsonBody(fields));
+
+    public async Task&lt;RestResponse&gt; DeleteAsync(int id) =&gt;
+        await SendAsync((await AuthorizedAsync("users/{id}", Method.Delete)).AddUrlSegment("id", id));
+
+    <span class="c">/// For negative tests: same call with no token.</span>
+    public Task&lt;RestResponse&gt; GetWithoutTokenAsync(int id) =&gt;
+        SendAsync(new RestRequest("users/{id}").AddUrlSegment("id", id));
+}</pre>
+
+<div class="file">Helpers/ApiLogger.cs</div>
+<pre>public static class ApiLogger
+{
+    public static void Log(RestClient client, RestRequest request, RestResponse response)
+    {
+        var body = request.Parameters.FirstOrDefault(p =&gt; p.Type == ParameterType.RequestBody)?.Value;
+        TestContext.Out.WriteLine($"→ {request.Method} {client.BuildUri(request)}");      <span class="c">// headers (token) not logged</span>
+        if (body is not null) TestContext.Out.WriteLine($"  body: {JsonSerializer.Serialize(body)}");
+        TestContext.Out.WriteLine($"← {(int)response.StatusCode} {response.StatusCode}");
+        TestContext.Out.WriteLine($"  {response.Content}");
+    }
+}</pre>
+
+<div class="file">Data/UserFactory.cs</div>
+<pre>public static class UserFactory
+{
+    public static User Random()
+    {
+        var f = new Faker();                                   <span class="c">// Bogus; new instance per call = thread-safe</span>
+        return new User
+        {
+            Name  = f.Name.FirstName(),
+            Email = $"qa_{Guid.NewGuid():N}@test.com",          <span class="c">// always unique</span>
+            Role  = "QA"
+        };
+    }
+
+    public static User WithName(string name)
+    {
+        var user = Random();
+        user.Name = name;
+        return user;
+    }
+}</pre>
+
+<h3>Base test and tests</h3>
+<div class="file">Tests/Base/BaseTest.cs</div>
+<pre>public abstract class BaseTest
+{
+    protected UserClient Users { get; } = new();
+    private readonly ConcurrentBag&lt;int&gt; _createdUserIds = new();
+
+    <span class="c">/// Register created data; it is deleted after the fixture even if tests fail.</span>
+    protected int Track(int id)
+    {
+        _createdUserIds.Add(id);
+        return id;
+    }
+
+    [OneTimeTearDown]
+    public async Task CleanUpAsync()
+    {
+        foreach (var id in _createdUserIds)
+            await Users.DeleteAsync(id);
+    }
+}</pre>
+
+<div class="file">Tests/Users/CreateUserTests.cs</div>
+<pre>[TestFixture, AllureNUnit]
+public class CreateUserTests : BaseTest
+{
+    [Test, Category("Smoke"), Category("Regression")]
+    public async Task CreateUser_WithValidData_Returns201()
+    {
+        var request = UserFactory.Random();
+
+        var response = await Users.CreateAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await SchemaValidator.AssertMatchesSchemaAsync(response.Content!, "user-schema.json");
+        var created = response.Data!;
+        Track(created.Id!.Value);
+
+        Assert.Multiple(() =&gt;
+        {
+            Assert.That(created.Name, Is.EqualTo(request.Name));
+            Assert.That(created.Email, Is.EqualTo(request.Email));
+            Assert.That(created.Role, Is.EqualTo("QA"));
+        });
+
+        var saved = await Users.GetByIdAsync(created.Id.Value);          <span class="c">// really persisted?</span>
+        Assert.That(saved.Data!.Email, Is.EqualTo(request.Email));
+    }
+
+    [Test, Category("Regression")]
+    public async Task CreateUser_DuplicateEmail_Returns409()
+    {
+        var user = UserFactory.Random();
+        var first = await Users.CreateAsync(user);
+        Track(first.Data!.Id!.Value);
+
+        var second = await Users.CreateAsync(user);
+
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(second.Content, Does.Contain("already exists"));
+    }
+
+    [TestCase(1,  HttpStatusCode.BadRequest)]
+    [TestCase(2,  HttpStatusCode.Created)]
+    [TestCase(50, HttpStatusCode.Created)]
+    [TestCase(51, HttpStatusCode.BadRequest)]
+    [Category("Regression")]
+    public async Task CreateUser_NameLengthBoundaries(int length, HttpStatusCode expected)
+    {
+        var response = await Users.CreateAsync(UserFactory.WithName(new string('M', length)));
+
+        Assert.That(response.StatusCode, Is.EqualTo(expected));
+        if (expected == HttpStatusCode.Created) Track(response.Data!.Id!.Value);
+    }
+
+    [Test, Category("Smoke")]
+    public async Task GetUser_WithoutToken_Returns401()
+    {
+        var response = await Users.GetWithoutTokenAsync(1);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+}</pre>
+
+<div class="file">Tests/Auth/LoginTests.cs</div>
+<pre>[TestFixture, AllureNUnit]
+public class LoginTests
+{
+    [Test, Category("Smoke")]
+    public async Task Login_ValidCredentials_ReturnsToken()
+    {
+        var response = await AuthClient.LoginAsync(TestSettings.Username, TestSettings.Password);
+
+        Assert.Multiple(() =&gt;
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(response.Data!.Token, Is.Not.Null.And.Not.Empty);
+            Assert.That(response.Data.ExpiresIn, Is.GreaterThan(0));
+            Assert.That(response.Content, Does.Not.Contain("password"));
+        });
+    }
+
+    [TestCase("qa.automation@shop.com", "wrong-pass", HttpStatusCode.Unauthorized)]
+    [TestCase("nobody@shop.com",        "Test@123",   HttpStatusCode.Unauthorized)]
+    [TestCase("",                       "Test@123",   HttpStatusCode.BadRequest)]
+    [TestCase("' OR '1'='1",            "x",          HttpStatusCode.Unauthorized)]
+    [Category("Regression")]
+    public async Task Login_InvalidCredentials_IsRejected(string user, string pass, HttpStatusCode expected)
+    {
+        var response = await AuthClient.LoginAsync(user, pass);
+        Assert.That(response.StatusCode, Is.EqualTo(expected));
+        Assert.That(response.Data?.Token, Is.Null);
+    }
+}</pre>
+
+<h2>C.11 BDD with Reqnroll (the successor of SpecFlow)</h2>
+<ul>
+<li><b>SpecFlow</b> (on your resume) reached end-of-life at the end of 2024. <b>Reqnroll</b> is the open-source continuation – same Gherkin, same <code>[Binding]</code>/<code>[Given]</code> style, so migration is mostly renaming packages and namespaces. Package: <code>Reqnroll.NUnit</code>.</li>
+<li>Use BDD when business people/BAs read or write scenarios; keep step definitions thin – they call the same <code>UserClient</code>.</li>
+</ul>
+<div class="file">Features/Users.feature</div>
+<pre>Feature: Users API
+
+  @smoke
+  Scenario: Create a user with valid data
+    Given I have a valid user payload
+    When I send a request to create the user
+    Then the response status code should be 201
+    And the response should contain the same email
+
+  Scenario Outline: Reject invalid users
+    Given I have a user payload with name "&lt;name&gt;" and email "&lt;email&gt;"
+    When I send a request to create the user
+    Then the response status code should be 400
+
+    Examples:
+      | name  | email   |
+      | Mohan | abc     |
+      |       | a@b.com |</pre>
+<div class="file">StepDefinitions/UserSteps.cs</div>
+<pre>[Binding]
+public class UserSteps
+{
+    private readonly UserClient _users = new();
+    private User _payload = null!;
+    private RestResponse&lt;User&gt; _response = null!;
+
+    [Given("I have a valid user payload")]
+    public void GivenValidPayload() =&gt; _payload = UserFactory.Random();
+
+    [Given("I have a user payload with name {string} and email {string}")]
+    public void GivenPayload(string name, string email) =&gt;
+        _payload = new User { Name = name, Email = email, Role = "QA" };
+
+    [When("I send a request to create the user")]
+    public async Task WhenCreate() =&gt; _response = await _users.CreateAsync(_payload);
+
+    [Then("the response status code should be {int}")]
+    public void ThenStatus(int code) =&gt; Assert.That((int)_response.StatusCode, Is.EqualTo(code));
+
+    [Then("the response should contain the same email")]
+    public void ThenEmail() =&gt; Assert.That(_response.Data!.Email, Is.EqualTo(_payload.Email));
+}</pre>
+
+<h2>C.12 Execution, parallel run, CI and reports</h2>
+<pre>dotnet test                                                   <span class="c"># everything</span>
+dotnet test --filter "Category=Smoke"                         <span class="c"># smoke only</span>
+dotnet test --filter "FullyQualifiedName~CreateUserTests"     <span class="c"># one class</span>
+dotnet test --filter "Category=Regression&amp;Category!=Slow"      <span class="c"># combine filters</span>
+dotnet test --logger "trx;LogFileName=results.trx" --logger "junit;LogFilePath=TestResults/junit.xml"
+dotnet test -- NUnit.NumberOfTestWorkers=4                    <span class="c"># override parallel workers</span>
+
+<span class="c"># Choose environment + secret (Linux/macOS)</span>
+TEST_ENV=staging Api__Password='***' dotnet test
+<span class="c"># PowerShell</span>
+$env:TEST_ENV = "staging"; $env:Api__Password = "***"; dotnet test
+
+allure serve bin/Debug/net8.0/allure-results                  <span class="c"># open Allure report</span></pre>
+
+<div class="file">Jenkinsfile</div>
+<pre>pipeline {
+  agent any
+  parameters {
+    choice(name: 'TEST_ENV', choices: ['qa', 'staging'], description: 'Environment')
+    choice(name: 'CATEGORY', choices: ['Smoke', 'Regression'], description: 'Test category')
+  }
+  environment { Api__Password = credentials('api-test-password') }   // Jenkins credentials store
+  triggers { cron('H 1 * * *') }                                      // nightly
+  stages {
+    stage('Restore &amp; Build') { steps { sh 'dotnet restore &amp;&amp; dotnet build --no-restore -c Release' } }
+    stage('API Tests') {
+      steps {
+        sh "dotnet test --no-build -c Release --filter Category=${params.CATEGORY} --logger 'junit;LogFilePath=TestResults/junit.xml'"
+      }
+    }
+  }
+  post {
+    always {
+      junit '**/TestResults/junit.xml'
+      allure results: [[path: 'Shop.ApiTests/bin/Release/net8.0/allure-results']]
+    }
+  }
+}</pre>
+
+<div class="file">azure-pipelines.yml</div>
+<pre>trigger: [ main ]
+pool: { vmImage: ubuntu-latest }
+variables:
+  TEST_ENV: qa
+steps:
+  - task: UseDotNet@2
+    inputs: { packageType: sdk, version: 8.x }
+  - script: dotnet test --filter "Category=Smoke" --logger trx --results-directory $(Agent.TempDirectory)/results
+    displayName: API smoke tests
+    env:
+      Api__Password: $(ApiPassword)          # secret pipeline variable
+  - task: PublishTestResults@2
+    condition: always()
+    inputs:
+      testResultsFormat: VSTest
+      testResultsFiles: '$(Agent.TempDirectory)/results/*.trx'</pre>
+
+<ul>
+<li><b>Parallel safety:</b> one shared thread-safe RestClient, SemaphoreSlim around token refresh, unique data from the factory, cleanup per fixture, no shared mutable static state in tests.</li>
+<li><b>Reports:</b> Allure (<code>[AllureNUnit]</code> on fixtures; request/response logs appear as test output), ExtentReports as an alternative, TRX for Azure DevOps, JUnit XML for Jenkins.</li>
+<li><b>Useful .NET tools around the framework:</b> <b>WireMock.Net</b> (mock dependent services), <b>PactNet</b> (consumer-driven contract tests), <b>Polly</b> (retry policies – use carefully in tests so they don't hide real failures), <b>Dapper / Microsoft.Data.SqlClient</b> (verify DB after API calls), <b>NBomber</b> or JMeter/k6 (load).</li>
+<li><b>Self-signed certificates in test environments only:</b> <code>new RestClientOptions(url) { RemoteCertificateValidationCallback = (s, c, ch, e) =&gt; true }</code>.</li>
+</ul>
+
+<h3>Same call with plain HttpClient (if asked "can you do it without RestSharp?")</h3>
+<pre>using var http = new HttpClient { BaseAddress = new Uri("https://api.shop.com/v1/") };
+http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+HttpResponseMessage res = await http.PostAsJsonAsync("users", new User { Name = "Mohan", Email = "m@test.com" });
+Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+User? created = await res.Content.ReadFromJsonAsync&lt;User&gt;();
+Assert.That(created!.Name, Is.EqualTo("Mohan"));</pre>
+<h2 class="page">Part D – Interview Q&amp;A</h2>
+
+<h3>D.1 API concepts</h3>
+<div class="qa"><div class="q">What is an API? What is REST?</div><div class="a">An API is a contract for how two systems exchange data. REST is an architectural style using HTTP methods on resources identified by URLs, stateless requests, standard status codes, usually JSON.</div></div>
+<div class="qa"><div class="q">Difference between PUT and PATCH? PUT and POST?</div><div class="a">PUT replaces the whole resource, PATCH updates only the given fields. POST creates a new resource under a collection (server assigns the ID) and is not idempotent; PUT targets a specific URL and is idempotent.</div></div>
+<div class="qa"><div class="q">What is idempotency? Which methods are idempotent?</div><div class="a">Calling the same request many times leaves the server in the same state as calling it once. GET, PUT, DELETE, HEAD, OPTIONS are idempotent; POST is not; PATCH is not guaranteed. Important for retries and duplicate-payment bugs – many payment APIs use an Idempotency-Key header.</div></div>
+<div class="qa"><div class="q">Path parameter vs query parameter?</div><div class="a">Path parameter identifies a specific resource and is part of the path (<code>/users/101</code>). Query parameter filters, sorts or paginates (<code>/users?role=QA&amp;page=2</code>).</div></div>
+<div class="qa"><div class="q">401 vs 403? 400 vs 422? 500 vs 503?</div><div class="a">401 not authenticated, 403 authenticated but not allowed. 400 malformed request, 422 well-formed but fails business validation. 500 unhandled server error, 503 service unavailable or overloaded.</div></div>
+<div class="qa"><div class="q">What do you validate in an API response?</div><div class="a">Status code, response body values and data types, schema/contract, headers, response time, error messages, and that data was actually persisted (follow-up GET or DB check). Plus negative, auth, boundary and security cases.</div></div>
+<div class="qa"><div class="q">What is the difference between authentication and authorization? Explain OAuth 2.0 and JWT.</div><div class="a">Authentication verifies identity; authorization checks permissions. OAuth 2.0 is a framework where a client obtains an access token from an authorization server (client-credentials for services, authorization code for users) and sends it as a Bearer token. JWT is a signed token format (header.payload.signature) carrying claims like user ID, roles and expiry.</div></div>
+<div class="qa"><div class="q">What is API contract testing?</div><div class="a">Verifying the API matches its agreed contract – endpoints, fields, types, status codes. Done with JSON schema validation against the OpenAPI spec, or consumer-driven contracts with Pact so a provider change that breaks a consumer is caught before release.</div></div>
+<div class="qa"><div class="q">How do you test an API when a dependent service isn't ready?</div><div class="a">Mock or stub it – WireMock, Postman mock server or a service-virtualisation tool – returning success and failure responses, so I can test my API's behaviour including timeouts and errors from the dependency.</div></div>
+<div class="qa"><div class="q">How do you test pagination?</div><div class="a">First page, middle, last page, page beyond the last (empty list), page size limits (0, max, max+1), negative/non-numeric values, total-count metadata, no duplicates or missing items across pages, consistent sort order.</div></div>
+<div class="qa"><div class="q">What are common API security tests?</div><div class="a">Missing/expired/tampered tokens, role checks, BOLA/IDOR (changing IDs to access others' data), mass assignment, injection in parameters and body, rate limiting, sensitive data in responses or errors, HTTPS only, CORS. Reference: OWASP API Security Top 10.</div></div>
+<div class="qa"><div class="q">REST vs SOAP vs GraphQL?</div><div class="a">REST: style, many endpoints, JSON, status codes. SOAP: strict XML protocol with WSDL, built-in WS-Security, common in banking/legacy. GraphQL: one endpoint, client queries exactly the fields it needs; errors often come with HTTP 200 inside an <code>errors</code> array.</div></div>
+
+<h3>D.2 Postman</h3>
+<div class="qa"><div class="q">How do you chain requests in Postman?</div><div class="a">In the Tests script of the first request, read the value (<code>pm.response.json().token</code>) and save it with <code>pm.environment.set("token", …)</code>; the next requests use <code>{{token}}</code>.</div></div>
+<div class="qa"><div class="q">Pre-request script vs Tests?</div><div class="a">Pre-request runs before sending (generate data, timestamps, fetch token); Tests run after the response (assertions, save variables).</div></div>
+<div class="qa"><div class="q">How do you run Postman collections in CI?</div><div class="a">Export the collection and environment and run them with Newman (<code>newman run … -e … -d data.csv -r junit,htmlextra</code>) in Jenkins or GitHub Actions; publish the JUnit/HTML report.</div></div>
+<div class="qa"><div class="q">Postman vs RestSharp – when to use which?</div><div class="a">Postman is great for exploring, manual testing, quick collections and sharing with developers. RestSharp + NUnit is better for a maintainable, version-controlled automation framework – complex logic, reuse, typed models, data-driven tests, parallel runs and integration with Selenium C# UI tests in the same solution.</div></div>
+
+
+<h3>D.3 RestSharp / C# / NUnit</h3>
+<div class="qa"><div class="q">Why RestSharp instead of HttpClient?</div><div class="a">Less boilerplate: fluent requests, automatic JSON serialization and deserialization, authenticators, easy URL segments, query parameters and files, and <code>Execute</code> methods that return the response even for 4xx/5xx – ideal for negative tests. Since v107 it's built on HttpClient anyway. HttpClient is fine when the team wants zero dependencies.</div></div>
+<div class="qa"><div class="q">Should you create a new RestClient for every request?</div><div class="a">No. RestClient wraps HttpClient; creating many can exhaust sockets. Create one per base URL, reuse it across tests (it's thread-safe), dispose at the end. Per-request data goes into RestRequest.</div></div>
+<div class="qa"><div class="q">ExecuteAsync vs GetAsync&lt;T&gt;?</div><div class="a"><code>ExecuteAsync</code>/<code>ExecuteGetAsync</code> return a RestResponse with status, content and errors and don't throw on failure status codes. <code>GetAsync&lt;T&gt;</code> and similar helpers return only the data and throw on failure. In tests I use Execute so I can assert on 400/401/404 responses.</div></div>
+<div class="qa"><div class="q">How do you check the response when there is no HTTP status (timeout, DNS, SSL)?</div><div class="a"><code>response.ResponseStatus</code> is not <code>Completed</code>, <code>StatusCode</code> is 0, and <code>ErrorMessage</code>/<code>ErrorException</code> explain the failure. I fail the test with that message so it's clear it's a transport issue, not an API assertion failure.</div></div>
+<div class="qa"><div class="q">How do you deserialize a response? What if JSON names differ from C# names?</div><div class="a"><code>ExecuteAsync&lt;User&gt;</code> fills <code>response.Data</code> using System.Text.Json (camelCase by default). For different names use <code>[JsonPropertyName("first_name")]</code>. For error bodies, deserialize <code>response.Content</code> manually into an ErrorResponse record.</div></div>
+<div class="qa"><div class="q">How do you read a nested value without creating classes?</div><div class="a"><code>JsonNode.Parse(content)!["data"]![0]!["email"]!.GetValue&lt;string&gt;()</code>, or Newtonsoft <code>JObject.Parse(content).SelectToken("$.data[0].email")</code> which supports JSONPath filters like <code>$.data[?(@.id == 2)]</code>.</div></div>
+<div class="qa"><div class="q">How do you handle authentication and token expiry?</div><div class="a">Authenticators in RestClientOptions (HttpBasicAuthenticator, JwtAuthenticator, OAuth2 header authenticator) for fixed tokens. For expiring tokens, a TokenManager that logs in once, caches the token with expiry, refreshes it 60 seconds early, and uses SemaphoreSlim so parallel tests don't log in at the same time; the base client adds the header per request.</div></div>
+<div class="qa"><div class="q">How do you validate a JSON schema in C#?</div><div class="a">NJsonSchema: load the schema file (<code>JsonSchema.FromFileAsync</code>), call <code>schema.Validate(response.Content)</code> and assert the error list is empty, printing path and kind of each error.</div></div>
+<div class="qa"><div class="q">SetUp vs OneTimeSetUp? TearDown vs OneTimeTearDown?</div><div class="a"><code>[SetUp]</code>/<code>[TearDown]</code> run before/after each test; <code>[OneTimeSetUp]</code>/<code>[OneTimeTearDown]</code> run once per fixture (class). <code>[SetUpFixture]</code> runs once per namespace/assembly – good for global setup like getting the first token.</div></div>
+<div class="qa"><div class="q">How do you do data-driven testing in NUnit?</div><div class="a"><code>[TestCase(...)]</code> for inline values, <code>[TestCaseSource(nameof(Method))]</code> returning <code>TestCaseData</code> for objects or file data (JSON/CSV/Excel), <code>[Values]</code>/<code>[Range]</code> for combinations.</div></div>
+<div class="qa"><div class="q">How do you run only smoke tests?</div><div class="a">Mark with <code>[Category("Smoke")]</code> and run <code>dotnet test --filter "Category=Smoke"</code>; in Reqnroll, tags like <code>@smoke</code> become categories too.</div></div>
+<div class="qa"><div class="q">How do you run tests in parallel? What can go wrong?</div><div class="a"><code>[assembly: Parallelizable(ParallelScope.Fixtures)]</code> and <code>LevelOfParallelism</code>. Risks: shared mutable static fields, shared test data, token refresh races, order dependency. Fix with a thread-safe shared client, locks around token refresh, unique data per test, and independent tests with their own cleanup.</div></div>
+<div class="qa"><div class="q">What is Assert.Multiple?</div><div class="a">Groups several assertions so all are evaluated and all failures are reported together – like soft assertions – useful for checking many fields of one response.</div></div>
+<div class="qa"><div class="q">NUnit vs xUnit vs MSTest?</div><div class="a">All work. NUnit: rich attributes (TestCase, Category, SetUp/OneTimeSetUp), constraint asserts, easy parallelism – most common in QA frameworks. xUnit: modern, new class instance per test, constructor/IDisposable for setup, Theory/InlineData – common with developers. MSTest: Microsoft's, simple, good Azure DevOps integration.</div></div>
+<div class="qa"><div class="q">How do you manage environments and secrets?</div><div class="a">appsettings.json + appsettings.{env}.json selected by TEST_ENV, with AddEnvironmentVariables so CI can override (<code>Api__Password</code>). Secrets come from Jenkins credentials, Azure DevOps secret variables or Key Vault – never committed. Logs never print tokens.</div></div>
+<div class="qa"><div class="q">Why async/await in tests? Any pitfalls?</div><div class="a">RestSharp's API is async; NUnit supports <code>async Task</code> tests. Pitfalls: <code>async void</code> tests (exceptions are lost – always return Task), and blocking with <code>.Result</code>/<code>.Wait()</code> which can deadlock or hide exceptions.</div></div>
+<div class="qa"><div class="q">How do you mock a dependent service in .NET?</div><div class="a">WireMock.Net – start a stub server in the test, define responses (success, 500, slow), point the API's dependency URL to it. For contracts between services, PactNet.</div></div>
+<div class="qa"><div class="q">How do you verify data in the database after an API call?</div><div class="a">A small DB helper using Microsoft.Data.SqlClient or Dapper runs a parameterised SELECT with the ID from the response and compares fields; read-only credentials from environment variables.</div></div>
+<div class="qa"><div class="q">What happened to SpecFlow? What do you use now?</div><div class="a">SpecFlow reached end-of-life at the end of 2024. Reqnroll is the community successor, compatible with SpecFlow feature files and bindings, so I'd migrate by switching packages and namespaces. BDD is optional – I use it when BAs read the scenarios; step definitions call the same API clients.</div></div>
+<div class="qa"><div class="q">How would you combine your Selenium C# UI tests with API tests?</div><div class="a">Same solution: UI tests use the API clients for setup and cleanup (create a user/order by API, verify on screen), which makes UI tests faster and stable. Shared config, shared models, one CI pipeline with separate categories.</div></div>
+
+<h3>D.4 C# / LINQ programs on API response data (live-coding favourites)</h3>
+<pre>List&lt;User&gt; users = response.Data!.Data;
+
+<span class="c">// 1. Verify the list is sorted by name</span>
+var names = users.Select(u =&gt; u.Name!).ToList();
+Assert.That(names, Is.Ordered);                                   <span class="c">// or compare with names.OrderBy(n =&gt; n)</span>
+
+<span class="c">// 2. Find duplicate emails</span>
+var duplicates = users.GroupBy(u =&gt; u.Email)
+                      .Where(g =&gt; g.Count() &gt; 1)
+                      .Select(g =&gt; g.Key)
+                      .ToList();
+Assert.That(duplicates, Is.Empty, $"Duplicates: {string.Join(", ", duplicates)}");
+
+<span class="c">// 3. Count users per role</span>
+Dictionary&lt;string, int&gt; perRole = users.GroupBy(u =&gt; u.Role!).ToDictionary(g =&gt; g.Key, g =&gt; g.Count());
+
+<span class="c">// 4. User with the highest id (.NET 6+)</span>
+User? newest = users.MaxBy(u =&gt; u.Id);
+
+<span class="c">// 5. All emails valid</span>
+var emailRegex = new Regex(@"^[\w.+-]+@[\w-]+\.[\w.]+$");
+Assert.That(users.All(u =&gt; emailRegex.IsMatch(u.Email!)), Is.True);
+
+<span class="c">// 6. Users added between two calls</span>
+var newIds = after.Select(u =&gt; u.Id).Except(before.Select(u =&gt; u.Id)).ToList();
+
+<span class="c">// 7. Read test data from a JSON file</span>
+var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+List&lt;User&gt; testUsers = JsonSerializer.Deserialize&lt;List&lt;User&gt;&gt;(File.ReadAllText("TestData/users.json"), options)!;
+
+<span class="c">// 8. Sum / average of a numeric field (e.g. order totals)</span>
+decimal sum = orders.Sum(o =&gt; o.Total);
+decimal avg = orders.Average(o =&gt; o.Total);
+Assert.That(response.Data!.GrandTotal, Is.EqualTo(sum));
+
+<span class="c">// 9. Without models – JsonNode</span>
+var ids = JsonNode.Parse(json)!["data"]!.AsArray().Select(n =&gt; n!["id"]!.GetValue&lt;int&gt;()).ToList();
+bool allActive = JsonNode.Parse(json)!["data"]!.AsArray().All(n =&gt; n!["active"]!.GetValue&lt;bool&gt;());</pre>
+
+<h3>D.5 Last-15-minutes revision sheet</h3>
+<table>
+<tr><th>Topic</th><th>One-liner</th></tr>
+<tr><td>API / REST</td><td>Contract between systems / stateless, resource URLs, HTTP methods, status codes, JSON.</td></tr>
+<tr><td>Methods</td><td>GET read · POST create · PUT replace · PATCH partial · DELETE remove. Idempotent: GET, PUT, DELETE.</td></tr>
+<tr><td>Status codes</td><td>200 · 201 · 204 · 400 · 401 · 403 · 404 · 409 · 415 · 422 · 429 · 500 · 502 · 503 · 504.</td></tr>
+<tr><td>Auth</td><td>Basic, API key, Bearer, OAuth 2.0 (client credentials / auth code), JWT.</td></tr>
+<tr><td>Postman</td><td>Collections, environments, scripts, chaining, runner + CSV, Newman in CI.</td></tr>
+<tr><td>Tool choice (C#)</td><td>RestSharp + NUnit; alternatives HttpClient, Flurl, Refit, Playwright .NET; Java equivalent REST Assured.</td></tr>
+<tr><td>RestSharp objects</td><td>RestClientOptions → RestClient (one, reused) → RestRequest → ExecuteAsync&lt;T&gt; → RestResponse (StatusCode, Content, Data).</td></tr>
+<tr><td>Requests</td><td>AddUrlSegment, AddQueryParameter, AddHeader, AddJsonBody, AddParameter (form), AddFile.</td></tr>
+<tr><td>Assertions</td><td>Assert.That + Is/Has/Does; Assert.Multiple; NJsonSchema for contracts; JsonNode / SelectToken for JSON.</td></tr>
+<tr><td>NUnit</td><td>[Test], [TestCase], [TestCaseSource], [Category], [SetUp]/[OneTimeSetUp], Parallelizable + LevelOfParallelism.</td></tr>
+<tr><td>Framework</td><td>appsettings + env vars → shared RestClient → TokenManager → BaseApiClient → resource clients → models + Bogus → tests → dotnet test in Jenkins/Azure DevOps → Allure.</td></tr>
+<tr><td>BDD</td><td>SpecFlow EOL → Reqnroll (same Gherkin + bindings).</td></tr>
+<tr><td>Extras</td><td>WireMock.Net, PactNet, Polly, Dapper/SqlClient, NBomber/JMeter, OWASP API Top 10.</td></tr>
+</table>
+
+<div class="box"><b>Practice plan (≈ 4 hours):</b> 1) Read Part A and write the status-code table from memory (40 min). 2) Postman collection against a free practice API such as <i>restful-booker.herokuapp.com</i> (auth token + full CRUD): environment, token chaining, tests, CSV run, Newman (60 min). 3) <code>dotnet new nunit</code>, add RestSharp, write the C.3 tests against the same API (60 min). 4) Refactor into the C.10 framework: TestSettings, ApiClientProvider, TokenManager, UserClient-style client, models, Bogus factory, BaseTest; run with <code>--filter</code> (60 min). 5) Read Part D aloud (20 min).</div>
+
+</body></html>

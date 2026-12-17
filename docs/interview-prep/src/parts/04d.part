@@ -1,0 +1,469 @@
+
+<!-- ============================================================ -->
+<h2 class="page">C.10 Framework design – structure + full code (C#)</h2>
+
+<h3>Solution structure</h3>
+<pre>Shop.ApiTests/
+├── Shop.ApiTests.csproj                 <span class="c"># packages + copy config/schemas to output</span>
+├── appsettings.json                     <span class="c"># defaults</span>
+├── appsettings.qa.json                  <span class="c"># per environment (TEST_ENV=qa|staging)</span>
+├── appsettings.staging.json
+├── AssemblyInfo.cs                      <span class="c"># parallel settings</span>
+├── Config/TestSettings.cs               <span class="c"># reads appsettings + environment variables</span>
+├── Clients/
+│   ├── ApiClientProvider.cs             <span class="c"># ONE shared RestClient</span>
+│   ├── BaseApiClient.cs                 <span class="c"># auth header, send + log</span>
+│   ├── AuthClient.cs
+│   └── UserClient.cs                    <span class="c"># one client per resource</span>
+├── Auth/TokenManager.cs                 <span class="c"># login once, cache, refresh (thread-safe)</span>
+├── Models/User.cs  LoginRequest.cs  LoginResponse.cs  ErrorResponse.cs  PagedResponse.cs
+├── Data/UserFactory.cs                  <span class="c"># Bogus – unique test data</span>
+├── Helpers/SchemaValidator.cs  ApiLogger.cs
+├── Schemas/user-schema.json
+├── TestData/users.json
+├── Tests/
+│   ├── Base/BaseTest.cs                 <span class="c"># shared clients + cleanup</span>
+│   ├── Auth/LoginTests.cs
+│   └── Users/CreateUserTests.cs  GetUserTests.cs  UserLifecycleTests.cs
+├── Features/Users.feature               <span class="c"># optional BDD (Reqnroll)</span>
+├── StepDefinitions/UserSteps.cs
+├── Jenkinsfile  /  azure-pipelines.yml
+└── bin/…/allure-results                 <span class="c"># report output</span></pre>
+
+<h3>The 90-second "explain your C# API framework" answer</h3>
+<div class="box say">"It's a .NET 8 NUnit project using RestSharp, built in layers.
+<b>Configuration</b> – <code>appsettings.json</code> plus one file per environment, chosen by the <code>TEST_ENV</code> variable; secrets like the password come from environment variables that Jenkins or Azure DevOps inject, never from the repo.
+<b>Client layer</b> – a single shared <code>RestClient</code> (it's thread-safe and should be reused), a <code>BaseApiClient</code> that adds the bearer token and logs every request and response, and one client class per resource like <code>UserClient</code> with Create, Get, Update, Patch, Delete methods. Tests never build URLs themselves.
+<b>Auth</b> – a <code>TokenManager</code> logs in once, caches the token and refreshes it before expiry, protected with a <code>SemaphoreSlim</code> for parallel runs.
+<b>Models</b> – C# classes and records serialised with System.Text.Json; <b>Bogus</b> generates unique data so parallel tests never collide.
+<b>Tests</b> – NUnit fixtures with categories Smoke and Regression, <code>TestCase</code>/<code>TestCaseSource</code> for data-driven negative tests, NJsonSchema for contract checks, <code>Assert.Multiple</code> for field checks, and cleanup in <code>OneTimeTearDown</code>.
+<b>Execution</b> – <code>dotnet test --filter Category=Smoke</code>; fixtures run in parallel; Jenkins or Azure DevOps runs smoke on every build and regression nightly, publishes JUnit/TRX results and the Allure report. Business-readable scenarios can be written in Reqnroll on top of the same clients."</div>
+
+<h3>Project file and configuration</h3>
+<div class="file">Shop.ApiTests.csproj (relevant parts)</div>
+<pre>&lt;PropertyGroup&gt;
+  &lt;TargetFramework&gt;net8.0&lt;/TargetFramework&gt;
+  &lt;Nullable&gt;enable&lt;/Nullable&gt;
+  &lt;ImplicitUsings&gt;enable&lt;/ImplicitUsings&gt;
+&lt;/PropertyGroup&gt;
+&lt;ItemGroup&gt;
+  &lt;None Update="appsettings*.json" CopyToOutputDirectory="PreserveNewest" /&gt;
+  &lt;None Update="Schemas\**\*" CopyToOutputDirectory="PreserveNewest" /&gt;
+  &lt;None Update="TestData\**\*" CopyToOutputDirectory="PreserveNewest" /&gt;
+&lt;/ItemGroup&gt;</pre>
+
+<div class="file">appsettings.qa.json</div>
+<pre>{
+  "Api": {
+    "BaseUrl": "https://qa-api.shop.com/v1",
+    "Username": "qa.automation@shop.com",
+    "TimeoutSeconds": 30
+  }
+}
+<span class="c">// Password is NOT here – set environment variable  Api__Password  (double underscore = "Api:Password")</span></pre>
+
+<div class="file">Config/TestSettings.cs</div>
+<pre>public static class TestSettings
+{
+    public static string Env => Environment.GetEnvironmentVariable("TEST_ENV") ?? "qa";
+
+    private static readonly IConfigurationRoot Config = new ConfigurationBuilder()
+        .SetBasePath(AppContext.BaseDirectory)
+        .AddJsonFile("appsettings.json", optional: false)
+        .AddJsonFile($"appsettings.{Env}.json", optional: true)
+        .AddEnvironmentVariables()                       <span class="c">// env variables override files</span>
+        .Build();
+
+    public static string BaseUrl  => Config["Api:BaseUrl"]!;
+    public static string Username => Config["Api:Username"]!;
+    public static string Password => Config["Api:Password"]
+        ?? throw new InvalidOperationException("Set the Api__Password environment variable");
+    public static int TimeoutSeconds => int.Parse(Config["Api:TimeoutSeconds"] ?? "30");
+}</pre>
+
+<div class="file">AssemblyInfo.cs</div>
+<pre>[assembly: Parallelizable(ParallelScope.Fixtures)]   <span class="c">// test classes run in parallel</span>
+[assembly: LevelOfParallelism(4)]                    <span class="c">// 4 worker threads</span></pre>
+
+<h3>Clients, auth and helpers</h3>
+<div class="file">Clients/ApiClientProvider.cs</div>
+<pre>public static class ApiClientProvider
+{
+    private static readonly Lazy&lt;RestClient&gt; Lazy = new(() =>
+        new RestClient(new RestClientOptions(TestSettings.BaseUrl)
+        {
+            Timeout = TimeSpan.FromSeconds(TestSettings.TimeoutSeconds)
+        }));
+
+    public static RestClient Client => Lazy.Value;      <span class="c">// one instance for the whole run</span>
+}</pre>
+
+<div class="file">Clients/AuthClient.cs</div>
+<pre>public static class AuthClient
+{
+    public static Task&lt;RestResponse&lt;LoginResponse&gt;&gt; LoginAsync(string username, string password)
+    {
+        var request = new RestRequest("auth/login", Method.Post)
+            .AddJsonBody(new LoginRequest(username, password));
+        return ApiClientProvider.Client.ExecuteAsync&lt;LoginResponse&gt;(request);
+    }
+}</pre>
+
+<div class="file">Auth/TokenManager.cs</div>
+<pre>public static class TokenManager
+{
+    private static readonly SemaphoreSlim Lock = new(1, 1);
+    private static string? _token;
+    private static DateTime _expiresAtUtc = DateTime.MinValue;
+
+    public static async Task&lt;string&gt; GetTokenAsync()
+    {
+        await Lock.WaitAsync();                                     <span class="c">// only one thread logs in</span>
+        try
+        {
+            if (_token is null || DateTime.UtcNow &gt;= _expiresAtUtc.AddSeconds(-60))
+            {
+                var res = await AuthClient.LoginAsync(TestSettings.Username, TestSettings.Password);
+                if (res.StatusCode != HttpStatusCode.OK || res.Data is null)
+                    throw new InvalidOperationException($"Login failed: {(int)res.StatusCode} {res.Content}");
+
+                _token = res.Data.Token;
+                _expiresAtUtc = DateTime.UtcNow.AddSeconds(res.Data.ExpiresIn);
+            }
+            return _token;
+        }
+        finally
+        {
+            Lock.Release();
+        }
+    }
+}</pre>
+
+<div class="file">Clients/BaseApiClient.cs</div>
+<pre>public abstract class BaseApiClient
+{
+    protected static RestClient Client =&gt; ApiClientProvider.Client;
+
+    protected static async Task&lt;RestRequest&gt; AuthorizedAsync(string resource, Method method = Method.Get)
+    {
+        var token = await TokenManager.GetTokenAsync();
+        return new RestRequest(resource, method).AddHeader("Authorization", $"Bearer {token}");
+    }
+
+    protected static async Task&lt;RestResponse&lt;T&gt;&gt; SendAsync&lt;T&gt;(RestRequest request)
+    {
+        var response = await Client.ExecuteAsync&lt;T&gt;(request);     <span class="c">// never throws on 4xx/5xx</span>
+        ApiLogger.Log(Client, request, response);
+        return response;
+    }
+
+    protected static async Task&lt;RestResponse&gt; SendAsync(RestRequest request)
+    {
+        var response = await Client.ExecuteAsync(request);
+        ApiLogger.Log(Client, request, response);
+        return response;
+    }
+}</pre>
+
+<div class="file">Clients/UserClient.cs</div>
+<pre>public class UserClient : BaseApiClient
+{
+    public async Task&lt;RestResponse&lt;User&gt;&gt; CreateAsync(User user) =&gt;
+        await SendAsync&lt;User&gt;((await AuthorizedAsync("users", Method.Post)).AddJsonBody(user));
+
+    public async Task&lt;RestResponse&lt;User&gt;&gt; GetByIdAsync(int id) =&gt;
+        await SendAsync&lt;User&gt;((await AuthorizedAsync("users/{id}")).AddUrlSegment("id", id));
+
+    public async Task&lt;RestResponse&lt;PagedResponse&lt;User&gt;&gt;&gt; ListAsync(IDictionary&lt;string, string&gt;? query = null)
+    {
+        var request = await AuthorizedAsync("users");
+        foreach (var (key, value) in query ?? new Dictionary&lt;string, string&gt;())
+            request.AddQueryParameter(key, value);
+        return await SendAsync&lt;PagedResponse&lt;User&gt;&gt;(request);
+    }
+
+    public async Task&lt;RestResponse&lt;User&gt;&gt; UpdateAsync(int id, User user) =&gt;
+        await SendAsync&lt;User&gt;((await AuthorizedAsync("users/{id}", Method.Put)).AddUrlSegment("id", id).AddJsonBody(user));
+
+    public async Task&lt;RestResponse&lt;User&gt;&gt; PatchAsync(int id, object fields) =&gt;
+        await SendAsync&lt;User&gt;((await AuthorizedAsync("users/{id}", Method.Patch)).AddUrlSegment("id", id).AddJsonBody(fields));
+
+    public async Task&lt;RestResponse&gt; DeleteAsync(int id) =&gt;
+        await SendAsync((await AuthorizedAsync("users/{id}", Method.Delete)).AddUrlSegment("id", id));
+
+    <span class="c">/// For negative tests: same call with no token.</span>
+    public Task&lt;RestResponse&gt; GetWithoutTokenAsync(int id) =&gt;
+        SendAsync(new RestRequest("users/{id}").AddUrlSegment("id", id));
+}</pre>
+
+<div class="file">Helpers/ApiLogger.cs</div>
+<pre>public static class ApiLogger
+{
+    public static void Log(RestClient client, RestRequest request, RestResponse response)
+    {
+        var body = request.Parameters.FirstOrDefault(p =&gt; p.Type == ParameterType.RequestBody)?.Value;
+        TestContext.Out.WriteLine($"→ {request.Method} {client.BuildUri(request)}");      <span class="c">// headers (token) not logged</span>
+        if (body is not null) TestContext.Out.WriteLine($"  body: {JsonSerializer.Serialize(body)}");
+        TestContext.Out.WriteLine($"← {(int)response.StatusCode} {response.StatusCode}");
+        TestContext.Out.WriteLine($"  {response.Content}");
+    }
+}</pre>
+
+<div class="file">Data/UserFactory.cs</div>
+<pre>public static class UserFactory
+{
+    public static User Random()
+    {
+        var f = new Faker();                                   <span class="c">// Bogus; new instance per call = thread-safe</span>
+        return new User
+        {
+            Name  = f.Name.FirstName(),
+            Email = $"qa_{Guid.NewGuid():N}@test.com",          <span class="c">// always unique</span>
+            Role  = "QA"
+        };
+    }
+
+    public static User WithName(string name)
+    {
+        var user = Random();
+        user.Name = name;
+        return user;
+    }
+}</pre>
+
+<h3>Base test and tests</h3>
+<div class="file">Tests/Base/BaseTest.cs</div>
+<pre>public abstract class BaseTest
+{
+    protected UserClient Users { get; } = new();
+    private readonly ConcurrentBag&lt;int&gt; _createdUserIds = new();
+
+    <span class="c">/// Register created data; it is deleted after the fixture even if tests fail.</span>
+    protected int Track(int id)
+    {
+        _createdUserIds.Add(id);
+        return id;
+    }
+
+    [OneTimeTearDown]
+    public async Task CleanUpAsync()
+    {
+        foreach (var id in _createdUserIds)
+            await Users.DeleteAsync(id);
+    }
+}</pre>
+
+<div class="file">Tests/Users/CreateUserTests.cs</div>
+<pre>[TestFixture, AllureNUnit]
+public class CreateUserTests : BaseTest
+{
+    [Test, Category("Smoke"), Category("Regression")]
+    public async Task CreateUser_WithValidData_Returns201()
+    {
+        var request = UserFactory.Random();
+
+        var response = await Users.CreateAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await SchemaValidator.AssertMatchesSchemaAsync(response.Content!, "user-schema.json");
+        var created = response.Data!;
+        Track(created.Id!.Value);
+
+        Assert.Multiple(() =&gt;
+        {
+            Assert.That(created.Name, Is.EqualTo(request.Name));
+            Assert.That(created.Email, Is.EqualTo(request.Email));
+            Assert.That(created.Role, Is.EqualTo("QA"));
+        });
+
+        var saved = await Users.GetByIdAsync(created.Id.Value);          <span class="c">// really persisted?</span>
+        Assert.That(saved.Data!.Email, Is.EqualTo(request.Email));
+    }
+
+    [Test, Category("Regression")]
+    public async Task CreateUser_DuplicateEmail_Returns409()
+    {
+        var user = UserFactory.Random();
+        var first = await Users.CreateAsync(user);
+        Track(first.Data!.Id!.Value);
+
+        var second = await Users.CreateAsync(user);
+
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(second.Content, Does.Contain("already exists"));
+    }
+
+    [TestCase(1,  HttpStatusCode.BadRequest)]
+    [TestCase(2,  HttpStatusCode.Created)]
+    [TestCase(50, HttpStatusCode.Created)]
+    [TestCase(51, HttpStatusCode.BadRequest)]
+    [Category("Regression")]
+    public async Task CreateUser_NameLengthBoundaries(int length, HttpStatusCode expected)
+    {
+        var response = await Users.CreateAsync(UserFactory.WithName(new string('M', length)));
+
+        Assert.That(response.StatusCode, Is.EqualTo(expected));
+        if (expected == HttpStatusCode.Created) Track(response.Data!.Id!.Value);
+    }
+
+    [Test, Category("Smoke")]
+    public async Task GetUser_WithoutToken_Returns401()
+    {
+        var response = await Users.GetWithoutTokenAsync(1);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+}</pre>
+
+<div class="file">Tests/Auth/LoginTests.cs</div>
+<pre>[TestFixture, AllureNUnit]
+public class LoginTests
+{
+    [Test, Category("Smoke")]
+    public async Task Login_ValidCredentials_ReturnsToken()
+    {
+        var response = await AuthClient.LoginAsync(TestSettings.Username, TestSettings.Password);
+
+        Assert.Multiple(() =&gt;
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(response.Data!.Token, Is.Not.Null.And.Not.Empty);
+            Assert.That(response.Data.ExpiresIn, Is.GreaterThan(0));
+            Assert.That(response.Content, Does.Not.Contain("password"));
+        });
+    }
+
+    [TestCase("qa.automation@shop.com", "wrong-pass", HttpStatusCode.Unauthorized)]
+    [TestCase("nobody@shop.com",        "Test@123",   HttpStatusCode.Unauthorized)]
+    [TestCase("",                       "Test@123",   HttpStatusCode.BadRequest)]
+    [TestCase("' OR '1'='1",            "x",          HttpStatusCode.Unauthorized)]
+    [Category("Regression")]
+    public async Task Login_InvalidCredentials_IsRejected(string user, string pass, HttpStatusCode expected)
+    {
+        var response = await AuthClient.LoginAsync(user, pass);
+        Assert.That(response.StatusCode, Is.EqualTo(expected));
+        Assert.That(response.Data?.Token, Is.Null);
+    }
+}</pre>
+
+<h2>C.11 BDD with Reqnroll (the successor of SpecFlow)</h2>
+<ul>
+<li><b>SpecFlow</b> (on your resume) reached end-of-life at the end of 2024. <b>Reqnroll</b> is the open-source continuation – same Gherkin, same <code>[Binding]</code>/<code>[Given]</code> style, so migration is mostly renaming packages and namespaces. Package: <code>Reqnroll.NUnit</code>.</li>
+<li>Use BDD when business people/BAs read or write scenarios; keep step definitions thin – they call the same <code>UserClient</code>.</li>
+</ul>
+<div class="file">Features/Users.feature</div>
+<pre>Feature: Users API
+
+  @smoke
+  Scenario: Create a user with valid data
+    Given I have a valid user payload
+    When I send a request to create the user
+    Then the response status code should be 201
+    And the response should contain the same email
+
+  Scenario Outline: Reject invalid users
+    Given I have a user payload with name "&lt;name&gt;" and email "&lt;email&gt;"
+    When I send a request to create the user
+    Then the response status code should be 400
+
+    Examples:
+      | name  | email   |
+      | Mohan | abc     |
+      |       | a@b.com |</pre>
+<div class="file">StepDefinitions/UserSteps.cs</div>
+<pre>[Binding]
+public class UserSteps
+{
+    private readonly UserClient _users = new();
+    private User _payload = null!;
+    private RestResponse&lt;User&gt; _response = null!;
+
+    [Given("I have a valid user payload")]
+    public void GivenValidPayload() =&gt; _payload = UserFactory.Random();
+
+    [Given("I have a user payload with name {string} and email {string}")]
+    public void GivenPayload(string name, string email) =&gt;
+        _payload = new User { Name = name, Email = email, Role = "QA" };
+
+    [When("I send a request to create the user")]
+    public async Task WhenCreate() =&gt; _response = await _users.CreateAsync(_payload);
+
+    [Then("the response status code should be {int}")]
+    public void ThenStatus(int code) =&gt; Assert.That((int)_response.StatusCode, Is.EqualTo(code));
+
+    [Then("the response should contain the same email")]
+    public void ThenEmail() =&gt; Assert.That(_response.Data!.Email, Is.EqualTo(_payload.Email));
+}</pre>
+
+<h2>C.12 Execution, parallel run, CI and reports</h2>
+<pre>dotnet test                                                   <span class="c"># everything</span>
+dotnet test --filter "Category=Smoke"                         <span class="c"># smoke only</span>
+dotnet test --filter "FullyQualifiedName~CreateUserTests"     <span class="c"># one class</span>
+dotnet test --filter "Category=Regression&amp;Category!=Slow"      <span class="c"># combine filters</span>
+dotnet test --logger "trx;LogFileName=results.trx" --logger "junit;LogFilePath=TestResults/junit.xml"
+dotnet test -- NUnit.NumberOfTestWorkers=4                    <span class="c"># override parallel workers</span>
+
+<span class="c"># Choose environment + secret (Linux/macOS)</span>
+TEST_ENV=staging Api__Password='***' dotnet test
+<span class="c"># PowerShell</span>
+$env:TEST_ENV = "staging"; $env:Api__Password = "***"; dotnet test
+
+allure serve bin/Debug/net8.0/allure-results                  <span class="c"># open Allure report</span></pre>
+
+<div class="file">Jenkinsfile</div>
+<pre>pipeline {
+  agent any
+  parameters {
+    choice(name: 'TEST_ENV', choices: ['qa', 'staging'], description: 'Environment')
+    choice(name: 'CATEGORY', choices: ['Smoke', 'Regression'], description: 'Test category')
+  }
+  environment { Api__Password = credentials('api-test-password') }   // Jenkins credentials store
+  triggers { cron('H 1 * * *') }                                      // nightly
+  stages {
+    stage('Restore &amp; Build') { steps { sh 'dotnet restore &amp;&amp; dotnet build --no-restore -c Release' } }
+    stage('API Tests') {
+      steps {
+        sh "dotnet test --no-build -c Release --filter Category=${params.CATEGORY} --logger 'junit;LogFilePath=TestResults/junit.xml'"
+      }
+    }
+  }
+  post {
+    always {
+      junit '**/TestResults/junit.xml'
+      allure results: [[path: 'Shop.ApiTests/bin/Release/net8.0/allure-results']]
+    }
+  }
+}</pre>
+
+<div class="file">azure-pipelines.yml</div>
+<pre>trigger: [ main ]
+pool: { vmImage: ubuntu-latest }
+variables:
+  TEST_ENV: qa
+steps:
+  - task: UseDotNet@2
+    inputs: { packageType: sdk, version: 8.x }
+  - script: dotnet test --filter "Category=Smoke" --logger trx --results-directory $(Agent.TempDirectory)/results
+    displayName: API smoke tests
+    env:
+      Api__Password: $(ApiPassword)          # secret pipeline variable
+  - task: PublishTestResults@2
+    condition: always()
+    inputs:
+      testResultsFormat: VSTest
+      testResultsFiles: '$(Agent.TempDirectory)/results/*.trx'</pre>
+
+<ul>
+<li><b>Parallel safety:</b> one shared thread-safe RestClient, SemaphoreSlim around token refresh, unique data from the factory, cleanup per fixture, no shared mutable static state in tests.</li>
+<li><b>Reports:</b> Allure (<code>[AllureNUnit]</code> on fixtures; request/response logs appear as test output), ExtentReports as an alternative, TRX for Azure DevOps, JUnit XML for Jenkins.</li>
+<li><b>Useful .NET tools around the framework:</b> <b>WireMock.Net</b> (mock dependent services), <b>PactNet</b> (consumer-driven contract tests), <b>Polly</b> (retry policies – use carefully in tests so they don't hide real failures), <b>Dapper / Microsoft.Data.SqlClient</b> (verify DB after API calls), <b>NBomber</b> or JMeter/k6 (load).</li>
+<li><b>Self-signed certificates in test environments only:</b> <code>new RestClientOptions(url) { RemoteCertificateValidationCallback = (s, c, ch, e) =&gt; true }</code>.</li>
+</ul>
+
+<h3>Same call with plain HttpClient (if asked "can you do it without RestSharp?")</h3>
+<pre>using var http = new HttpClient { BaseAddress = new Uri("https://api.shop.com/v1/") };
+http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+HttpResponseMessage res = await http.PostAsJsonAsync("users", new User { Name = "Mohan", Email = "m@test.com" });
+Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+User? created = await res.Content.ReadFromJsonAsync&lt;User&gt;();
+Assert.That(created!.Name, Is.EqualTo("Mohan"));</pre>

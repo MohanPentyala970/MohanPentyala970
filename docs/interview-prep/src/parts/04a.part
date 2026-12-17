@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>API Testing in C# – Postman &amp; RestSharp + NUnit – Interview Prep</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.flow.wrap { flex-wrap: wrap; }
+.flow.v { flex-direction: column; gap: 2px; }
+.flow.v .node { width: 92%; text-align: left; font-weight: normal; }
+.flow.v .arrow { font-size: 12pt; }
+.code-1 { color:#1d4ed8; font-weight:bold } .code-2 { color:#15803d; font-weight:bold } .code-3 { color:#7c3aed; font-weight:bold }
+.code-4 { color:#b45309; font-weight:bold } .code-5 { color:#b91c1c; font-weight:bold }
+</style></head><body>
+
+<h1>API Testing in C# – Manual &amp; Automation</h1>
+<div class="subtitle">From basics to framework · Postman for manual testing · <b>RestSharp + NUnit + .NET 8</b> for automation · tuned to Mohan's C# background (Selenium C#, Ranorex, RestSharp, NUnit, SpecFlow)</div>
+
+<div class="box"><b>Which tool and why?</b> In C#, the standard choice for API test automation is <b>RestSharp</b> (HTTP client library) + <b>NUnit</b> (test runner) – both are on your resume. RestSharp gives a clean request/response API, automatic JSON (de)serialization and built-in authenticators. The framework in this book is RestSharp + NUnit + System.Text.Json + Bogus + NJsonSchema + appsettings.json + Allure/Extent, run with <code>dotnet test</code> in Jenkins or Azure DevOps. Section C.1 compares the alternatives (HttpClient, Flurl, Refit, Playwright .NET, Postman/Newman) and REST Assured (Java), so you can answer "why this tool?".</div>
+
+<h3>Contents</h3>
+<p><b>Part A – API theory (basics)</b></p>
+<ul class="toc">
+<li>A.1 What is an API · A.2 How an API call works · A.3 Request &amp; response anatomy · A.4 REST principles</li>
+<li>A.5 HTTP methods · A.6 <b>Status codes</b> · A.7 Headers · A.8 JSON, XML, JSONPath · A.9 Authentication (Basic, API key, Bearer, OAuth 2.0, JWT)</li>
+<li>A.10 REST vs SOAP vs GraphQL vs gRPC · A.11 Swagger / OpenAPI</li>
+</ul>
+<p><b>Part B – Manual API testing (Postman)</b></p>
+<ul class="toc">
+<li>B.1 What to test in an API · B.2 Test case design – CRUD + login · B.3 Postman (collections, environments, scripts, chaining, Newman) · B.4 curl · B.5 API bug report</li>
+</ul>
+<p><b>Part C – Automation in C# with RestSharp + NUnit</b></p>
+<ul class="toc">
+<li>C.1 <b>Choosing the tool</b> (RestSharp vs HttpClient vs Flurl vs Refit vs REST Assured) · C.2 Setup · C.3 First tests (GET/POST/PUT/PATCH/DELETE)</li>
+<li>C.4 Assertions, JSON parsing, logging · C.5 Models &amp; serialization · C.6 Auth · C.7 Schema validation · C.8 Chaining · C.9 Data-driven (TestCase, TestCaseSource)</li>
+<li>C.10 <b>Framework structure + full code</b> · C.11 BDD with Reqnroll (SpecFlow successor) · C.12 Execution, parallel, CI (Jenkins, Azure DevOps), reports</li>
+</ul>
+<p><b>Part D – Interview Q&amp;A (C#), LINQ programs on API data, revision sheet</b></p>

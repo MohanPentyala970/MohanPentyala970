@@ -1,0 +1,84 @@
+
+<h3>D.3 RestSharp / C# / NUnit</h3>
+<div class="qa"><div class="q">Why RestSharp instead of HttpClient?</div><div class="a">Less boilerplate: fluent requests, automatic JSON serialization and deserialization, authenticators, easy URL segments, query parameters and files, and <code>Execute</code> methods that return the response even for 4xx/5xx – ideal for negative tests. Since v107 it's built on HttpClient anyway. HttpClient is fine when the team wants zero dependencies.</div></div>
+<div class="qa"><div class="q">Should you create a new RestClient for every request?</div><div class="a">No. RestClient wraps HttpClient; creating many can exhaust sockets. Create one per base URL, reuse it across tests (it's thread-safe), dispose at the end. Per-request data goes into RestRequest.</div></div>
+<div class="qa"><div class="q">ExecuteAsync vs GetAsync&lt;T&gt;?</div><div class="a"><code>ExecuteAsync</code>/<code>ExecuteGetAsync</code> return a RestResponse with status, content and errors and don't throw on failure status codes. <code>GetAsync&lt;T&gt;</code> and similar helpers return only the data and throw on failure. In tests I use Execute so I can assert on 400/401/404 responses.</div></div>
+<div class="qa"><div class="q">How do you check the response when there is no HTTP status (timeout, DNS, SSL)?</div><div class="a"><code>response.ResponseStatus</code> is not <code>Completed</code>, <code>StatusCode</code> is 0, and <code>ErrorMessage</code>/<code>ErrorException</code> explain the failure. I fail the test with that message so it's clear it's a transport issue, not an API assertion failure.</div></div>
+<div class="qa"><div class="q">How do you deserialize a response? What if JSON names differ from C# names?</div><div class="a"><code>ExecuteAsync&lt;User&gt;</code> fills <code>response.Data</code> using System.Text.Json (camelCase by default). For different names use <code>[JsonPropertyName("first_name")]</code>. For error bodies, deserialize <code>response.Content</code> manually into an ErrorResponse record.</div></div>
+<div class="qa"><div class="q">How do you read a nested value without creating classes?</div><div class="a"><code>JsonNode.Parse(content)!["data"]![0]!["email"]!.GetValue&lt;string&gt;()</code>, or Newtonsoft <code>JObject.Parse(content).SelectToken("$.data[0].email")</code> which supports JSONPath filters like <code>$.data[?(@.id == 2)]</code>.</div></div>
+<div class="qa"><div class="q">How do you handle authentication and token expiry?</div><div class="a">Authenticators in RestClientOptions (HttpBasicAuthenticator, JwtAuthenticator, OAuth2 header authenticator) for fixed tokens. For expiring tokens, a TokenManager that logs in once, caches the token with expiry, refreshes it 60 seconds early, and uses SemaphoreSlim so parallel tests don't log in at the same time; the base client adds the header per request.</div></div>
+<div class="qa"><div class="q">How do you validate a JSON schema in C#?</div><div class="a">NJsonSchema: load the schema file (<code>JsonSchema.FromFileAsync</code>), call <code>schema.Validate(response.Content)</code> and assert the error list is empty, printing path and kind of each error.</div></div>
+<div class="qa"><div class="q">SetUp vs OneTimeSetUp? TearDown vs OneTimeTearDown?</div><div class="a"><code>[SetUp]</code>/<code>[TearDown]</code> run before/after each test; <code>[OneTimeSetUp]</code>/<code>[OneTimeTearDown]</code> run once per fixture (class). <code>[SetUpFixture]</code> runs once per namespace/assembly – good for global setup like getting the first token.</div></div>
+<div class="qa"><div class="q">How do you do data-driven testing in NUnit?</div><div class="a"><code>[TestCase(...)]</code> for inline values, <code>[TestCaseSource(nameof(Method))]</code> returning <code>TestCaseData</code> for objects or file data (JSON/CSV/Excel), <code>[Values]</code>/<code>[Range]</code> for combinations.</div></div>
+<div class="qa"><div class="q">How do you run only smoke tests?</div><div class="a">Mark with <code>[Category("Smoke")]</code> and run <code>dotnet test --filter "Category=Smoke"</code>; in Reqnroll, tags like <code>@smoke</code> become categories too.</div></div>
+<div class="qa"><div class="q">How do you run tests in parallel? What can go wrong?</div><div class="a"><code>[assembly: Parallelizable(ParallelScope.Fixtures)]</code> and <code>LevelOfParallelism</code>. Risks: shared mutable static fields, shared test data, token refresh races, order dependency. Fix with a thread-safe shared client, locks around token refresh, unique data per test, and independent tests with their own cleanup.</div></div>
+<div class="qa"><div class="q">What is Assert.Multiple?</div><div class="a">Groups several assertions so all are evaluated and all failures are reported together – like soft assertions – useful for checking many fields of one response.</div></div>
+<div class="qa"><div class="q">NUnit vs xUnit vs MSTest?</div><div class="a">All work. NUnit: rich attributes (TestCase, Category, SetUp/OneTimeSetUp), constraint asserts, easy parallelism – most common in QA frameworks. xUnit: modern, new class instance per test, constructor/IDisposable for setup, Theory/InlineData – common with developers. MSTest: Microsoft's, simple, good Azure DevOps integration.</div></div>
+<div class="qa"><div class="q">How do you manage environments and secrets?</div><div class="a">appsettings.json + appsettings.{env}.json selected by TEST_ENV, with AddEnvironmentVariables so CI can override (<code>Api__Password</code>). Secrets come from Jenkins credentials, Azure DevOps secret variables or Key Vault – never committed. Logs never print tokens.</div></div>
+<div class="qa"><div class="q">Why async/await in tests? Any pitfalls?</div><div class="a">RestSharp's API is async; NUnit supports <code>async Task</code> tests. Pitfalls: <code>async void</code> tests (exceptions are lost – always return Task), and blocking with <code>.Result</code>/<code>.Wait()</code> which can deadlock or hide exceptions.</div></div>
+<div class="qa"><div class="q">How do you mock a dependent service in .NET?</div><div class="a">WireMock.Net – start a stub server in the test, define responses (success, 500, slow), point the API's dependency URL to it. For contracts between services, PactNet.</div></div>
+<div class="qa"><div class="q">How do you verify data in the database after an API call?</div><div class="a">A small DB helper using Microsoft.Data.SqlClient or Dapper runs a parameterised SELECT with the ID from the response and compares fields; read-only credentials from environment variables.</div></div>
+<div class="qa"><div class="q">What happened to SpecFlow? What do you use now?</div><div class="a">SpecFlow reached end-of-life at the end of 2024. Reqnroll is the community successor, compatible with SpecFlow feature files and bindings, so I'd migrate by switching packages and namespaces. BDD is optional – I use it when BAs read the scenarios; step definitions call the same API clients.</div></div>
+<div class="qa"><div class="q">How would you combine your Selenium C# UI tests with API tests?</div><div class="a">Same solution: UI tests use the API clients for setup and cleanup (create a user/order by API, verify on screen), which makes UI tests faster and stable. Shared config, shared models, one CI pipeline with separate categories.</div></div>
+
+<h3>D.4 C# / LINQ programs on API response data (live-coding favourites)</h3>
+<pre>List&lt;User&gt; users = response.Data!.Data;
+
+<span class="c">// 1. Verify the list is sorted by name</span>
+var names = users.Select(u =&gt; u.Name!).ToList();
+Assert.That(names, Is.Ordered);                                   <span class="c">// or compare with names.OrderBy(n =&gt; n)</span>
+
+<span class="c">// 2. Find duplicate emails</span>
+var duplicates = users.GroupBy(u =&gt; u.Email)
+                      .Where(g =&gt; g.Count() &gt; 1)
+                      .Select(g =&gt; g.Key)
+                      .ToList();
+Assert.That(duplicates, Is.Empty, $"Duplicates: {string.Join(", ", duplicates)}");
+
+<span class="c">// 3. Count users per role</span>
+Dictionary&lt;string, int&gt; perRole = users.GroupBy(u =&gt; u.Role!).ToDictionary(g =&gt; g.Key, g =&gt; g.Count());
+
+<span class="c">// 4. User with the highest id (.NET 6+)</span>
+User? newest = users.MaxBy(u =&gt; u.Id);
+
+<span class="c">// 5. All emails valid</span>
+var emailRegex = new Regex(@"^[\w.+-]+@[\w-]+\.[\w.]+$");
+Assert.That(users.All(u =&gt; emailRegex.IsMatch(u.Email!)), Is.True);
+
+<span class="c">// 6. Users added between two calls</span>
+var newIds = after.Select(u =&gt; u.Id).Except(before.Select(u =&gt; u.Id)).ToList();
+
+<span class="c">// 7. Read test data from a JSON file</span>
+var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+List&lt;User&gt; testUsers = JsonSerializer.Deserialize&lt;List&lt;User&gt;&gt;(File.ReadAllText("TestData/users.json"), options)!;
+
+<span class="c">// 8. Sum / average of a numeric field (e.g. order totals)</span>
+decimal sum = orders.Sum(o =&gt; o.Total);
+decimal avg = orders.Average(o =&gt; o.Total);
+Assert.That(response.Data!.GrandTotal, Is.EqualTo(sum));
+
+<span class="c">// 9. Without models – JsonNode</span>
+var ids = JsonNode.Parse(json)!["data"]!.AsArray().Select(n =&gt; n!["id"]!.GetValue&lt;int&gt;()).ToList();
+bool allActive = JsonNode.Parse(json)!["data"]!.AsArray().All(n =&gt; n!["active"]!.GetValue&lt;bool&gt;());</pre>
+
+<h3>D.5 Last-15-minutes revision sheet</h3>
+<table>
+<tr><th>Topic</th><th>One-liner</th></tr>
+<tr><td>API / REST</td><td>Contract between systems / stateless, resource URLs, HTTP methods, status codes, JSON.</td></tr>
+<tr><td>Methods</td><td>GET read · POST create · PUT replace · PATCH partial · DELETE remove. Idempotent: GET, PUT, DELETE.</td></tr>
+<tr><td>Status codes</td><td>200 · 201 · 204 · 400 · 401 · 403 · 404 · 409 · 415 · 422 · 429 · 500 · 502 · 503 · 504.</td></tr>
+<tr><td>Auth</td><td>Basic, API key, Bearer, OAuth 2.0 (client credentials / auth code), JWT.</td></tr>
+<tr><td>Postman</td><td>Collections, environments, scripts, chaining, runner + CSV, Newman in CI.</td></tr>
+<tr><td>Tool choice (C#)</td><td>RestSharp + NUnit; alternatives HttpClient, Flurl, Refit, Playwright .NET; Java equivalent REST Assured.</td></tr>
+<tr><td>RestSharp objects</td><td>RestClientOptions → RestClient (one, reused) → RestRequest → ExecuteAsync&lt;T&gt; → RestResponse (StatusCode, Content, Data).</td></tr>
+<tr><td>Requests</td><td>AddUrlSegment, AddQueryParameter, AddHeader, AddJsonBody, AddParameter (form), AddFile.</td></tr>
+<tr><td>Assertions</td><td>Assert.That + Is/Has/Does; Assert.Multiple; NJsonSchema for contracts; JsonNode / SelectToken for JSON.</td></tr>
+<tr><td>NUnit</td><td>[Test], [TestCase], [TestCaseSource], [Category], [SetUp]/[OneTimeSetUp], Parallelizable + LevelOfParallelism.</td></tr>
+<tr><td>Framework</td><td>appsettings + env vars → shared RestClient → TokenManager → BaseApiClient → resource clients → models + Bogus → tests → dotnet test in Jenkins/Azure DevOps → Allure.</td></tr>
+<tr><td>BDD</td><td>SpecFlow EOL → Reqnroll (same Gherkin + bindings).</td></tr>
+<tr><td>Extras</td><td>WireMock.Net, PactNet, Polly, Dapper/SqlClient, NBomber/JMeter, OWASP API Top 10.</td></tr>
+</table>
+
+<div class="box"><b>Practice plan (≈ 4 hours):</b> 1) Read Part A and write the status-code table from memory (40 min). 2) Postman collection against a free practice API such as <i>restful-booker.herokuapp.com</i> (auth token + full CRUD): environment, token chaining, tests, CSV run, Newman (60 min). 3) <code>dotnet new nunit</code>, add RestSharp, write the C.3 tests against the same API (60 min). 4) Refactor into the C.10 framework: TestSettings, ApiClientProvider, TokenManager, UserClient-style client, models, Bogus factory, BaseTest; run with <code>--filter</code> (60 min). 5) Read Part D aloud (20 min).</div>
+
+</body></html>
