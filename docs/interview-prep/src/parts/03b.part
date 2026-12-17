@@ -1,0 +1,126 @@
+
+<!-- ============================================================ -->
+<h2 class="page">A.6 HTTP status codes (very frequently asked)</h2>
+<table>
+<tr><th>Range</th><th>Meaning</th><th>Memory trick</th></tr>
+<tr><td class="code-1">1xx</td><td>Informational – request received, continue</td><td>"Hold on"</td></tr>
+<tr><td class="code-2">2xx</td><td>Success</td><td>"Here you go"</td></tr>
+<tr><td class="code-3">3xx</td><td>Redirection – go somewhere else</td><td>"Go away / look there"</td></tr>
+<tr><td class="code-4">4xx</td><td><b>Client error</b> – the request is wrong</td><td>"You messed up"</td></tr>
+<tr><td class="code-5">5xx</td><td><b>Server error</b> – the server failed</td><td>"I messed up"</td></tr>
+</table>
+
+<table>
+<tr><th>Code</th><th>Name</th><th>When you see it / what to test</th></tr>
+<tr><td class="code-1">100</td><td>Continue</td><td>Large uploads – rare in testing</td></tr>
+<tr><td class="code-1">101</td><td>Switching Protocols</td><td>Upgrade to WebSocket</td></tr>
+<tr><td class="code-2">200</td><td>OK</td><td>Successful GET, PUT, PATCH (with body)</td></tr>
+<tr><td class="code-2">201</td><td>Created</td><td>Successful POST that created a resource; often a <code>Location</code> header</td></tr>
+<tr><td class="code-2">202</td><td>Accepted</td><td>Accepted for async processing (report generation, bulk import) – poll later</td></tr>
+<tr><td class="code-2">204</td><td>No Content</td><td>Success with empty body – typical DELETE or PUT</td></tr>
+<tr><td class="code-3">301 / 308</td><td>Moved Permanently</td><td>Old endpoint moved for good</td></tr>
+<tr><td class="code-3">302 / 307</td><td>Found / Temporary Redirect</td><td>Login redirects, temporary moves</td></tr>
+<tr><td class="code-3">304</td><td>Not Modified</td><td>Cached copy still valid (ETag / If-None-Match)</td></tr>
+<tr><td class="code-4">400</td><td>Bad Request</td><td>Malformed JSON, missing required field, wrong data type</td></tr>
+<tr><td class="code-4">401</td><td><b>Unauthorized</b> (really "unauthenticated")</td><td>No token, expired token, wrong credentials – <i>"who are you?"</i></td></tr>
+<tr><td class="code-4">403</td><td><b>Forbidden</b></td><td>Valid user but no permission (user calling admin API) – <i>"I know you, but you can't"</i></td></tr>
+<tr><td class="code-4">404</td><td>Not Found</td><td>Resource ID doesn't exist, wrong URL</td></tr>
+<tr><td class="code-4">405</td><td>Method Not Allowed</td><td>DELETE on an endpoint that only supports GET</td></tr>
+<tr><td class="code-4">406</td><td>Not Acceptable</td><td>Server can't return the format in <code>Accept</code></td></tr>
+<tr><td class="code-4">408</td><td>Request Timeout</td><td>Client too slow to send the request</td></tr>
+<tr><td class="code-4">409</td><td>Conflict</td><td>Duplicate email/username, version conflict</td></tr>
+<tr><td class="code-4">410</td><td>Gone</td><td>Resource deleted permanently / API version retired</td></tr>
+<tr><td class="code-4">413</td><td>Payload Too Large</td><td>Upload above size limit</td></tr>
+<tr><td class="code-4">415</td><td>Unsupported Media Type</td><td>Wrong <code>Content-Type</code> (sent XML to a JSON API)</td></tr>
+<tr><td class="code-4">422</td><td>Unprocessable Entity</td><td>JSON is valid but business validation fails (age = -5, end date before start date)</td></tr>
+<tr><td class="code-4">429</td><td>Too Many Requests</td><td>Rate limit hit – check <code>Retry-After</code> header</td></tr>
+<tr><td class="code-5">500</td><td>Internal Server Error</td><td>Unhandled exception – <b>always a bug</b> if caused by client input</td></tr>
+<tr><td class="code-5">501</td><td>Not Implemented</td><td>Feature/method not built</td></tr>
+<tr><td class="code-5">502</td><td>Bad Gateway</td><td>Gateway got an invalid response from the backend service</td></tr>
+<tr><td class="code-5">503</td><td>Service Unavailable</td><td>Server down / overloaded / maintenance</td></tr>
+<tr><td class="code-5">504</td><td>Gateway Timeout</td><td>Backend didn't answer the gateway in time</td></tr>
+</table>
+<h4>Classic interview comparisons</h4>
+<ul>
+<li><b>401 vs 403</b> – 401: not authenticated (no/invalid token). 403: authenticated but not allowed.</li>
+<li><b>400 vs 422</b> – 400: request itself is broken (bad JSON, wrong type). 422: well-formed but fails business rules.</li>
+<li><b>200 vs 201 vs 204</b> – OK with body / created / success with no body.</li>
+<li><b>404 vs 410</b> – not found (maybe never existed) / existed but permanently gone.</li>
+<li><b>500 vs 502 vs 503 vs 504</b> – app crashed / gateway got a bad answer / service unavailable / gateway timed out waiting.</li>
+<li><b>Sending invalid input and getting 500 is a defect</b> – the API should validate and return 4xx with a clear message.</li>
+</ul>
+
+<h3>A.7 Important headers</h3>
+<table>
+<tr><th>Header</th><th>Direction</th><th>Purpose</th></tr>
+<tr><td><code>Content-Type</code></td><td>Req &amp; Res</td><td>Format of the body: <code>application/json</code>, <code>application/xml</code>, <code>multipart/form-data</code>, <code>application/x-www-form-urlencoded</code></td></tr>
+<tr><td><code>Accept</code></td><td>Request</td><td>Format the client wants back</td></tr>
+<tr><td><code>Authorization</code></td><td>Request</td><td><code>Bearer &lt;token&gt;</code> or <code>Basic &lt;base64&gt;</code></td></tr>
+<tr><td><code>x-api-key</code> (custom)</td><td>Request</td><td>API key authentication</td></tr>
+<tr><td><code>Cookie</code> / <code>Set-Cookie</code></td><td>Req / Res</td><td>Session handling</td></tr>
+<tr><td><code>Cache-Control</code>, <code>ETag</code>, <code>If-None-Match</code></td><td>Both</td><td>Caching and conditional requests</td></tr>
+<tr><td><code>Location</code></td><td>Response</td><td>URL of the newly created resource (201)</td></tr>
+<tr><td><code>Retry-After</code></td><td>Response</td><td>When to retry after 429/503</td></tr>
+<tr><td><code>X-Request-ID</code> / correlation ID</td><td>Both</td><td>Trace one request through logs – add it to bug reports</td></tr>
+<tr><td>CORS headers (<code>Access-Control-Allow-Origin</code>)</td><td>Response</td><td>Which websites may call the API from a browser</td></tr>
+</table>
+
+<h3>A.8 JSON, XML and JSONPath</h3>
+<pre>{
+  "page": 1,
+  "total": 2,
+  "data": [
+    { "id": 1, "name": "Mohan", "email": "mohan@test.com", "active": true,  "skills": ["Playwright", "Java"] },
+    { "id": 2, "name": "Ravi",  "email": "ravi@test.com",  "active": false, "skills": ["Selenium"] }
+  ],
+  "support": { "url": "https://shop.com/help" }
+}</pre>
+<ul>
+<li>JSON types: <b>object</b> <code>{}</code>, <b>array</b> <code>[]</code>, string, number, boolean, null.</li>
+<li><b>JSONPath / GPath</b> (REST Assured uses GPath syntax):
+<table>
+<tr><th>Expression</th><th>Result</th></tr>
+<tr><td><code>page</code></td><td>1</td></tr>
+<tr><td><code>data[0].name</code></td><td>"Mohan"</td></tr>
+<tr><td><code>data.name</code></td><td>["Mohan", "Ravi"] – all names</td></tr>
+<tr><td><code>data.size()</code></td><td>2</td></tr>
+<tr><td><code>data.find { it.id == 2 }.email</code></td><td>"ravi@test.com"</td></tr>
+<tr><td><code>data.findAll { it.active }.name</code></td><td>["Mohan"]</td></tr>
+<tr><td><code>data[0].skills[1]</code></td><td>"Java"</td></tr>
+<tr><td><code>support.url</code></td><td>nested field</td></tr>
+</table></li>
+<li>XML is used by SOAP and older systems: <code>&lt;user&gt;&lt;id&gt;1&lt;/id&gt;&lt;/user&gt;</code>; REST Assured reads it with XmlPath (<code>user.id</code>).</li>
+</ul>
+
+<h3>A.9 Authentication &amp; authorization</h3>
+<ul>
+<li><b>Authentication</b> = who are you? (login) · <b>Authorization</b> = what are you allowed to do? (roles/permissions).</li>
+</ul>
+<table>
+<tr><th>Type</th><th>How it works</th><th>Header example</th></tr>
+<tr><td>Basic Auth</td><td>username:password Base64-encoded on every request (only over HTTPS; Base64 is not encryption)</td><td><code>Authorization: Basic bW9oYW46cGFzcw==</code></td></tr>
+<tr><td>API key</td><td>Static key per client/app</td><td><code>x-api-key: abc123</code></td></tr>
+<tr><td>Bearer token</td><td>Login once → get token → send it on each call until expiry</td><td><code>Authorization: Bearer eyJ...</code></td></tr>
+<tr><td><b>OAuth 2.0</b></td><td>Authorization framework: the client gets an <b>access token</b> from an authorization server. Flows: <b>Client Credentials</b> (service-to-service – common in API tests), <b>Authorization Code (+PKCE)</b> (user logs in via browser, e.g. "Login with Google"), Refresh Token</td><td><code>Authorization: Bearer &lt;access_token&gt;</code></td></tr>
+<tr><td><b>JWT</b> (JSON Web Token)</td><td>Token format: <code>header.payload.signature</code> (Base64URL). Payload has claims – user id, roles, expiry (<code>exp</code>). Signature prevents tampering</td><td>Sent as Bearer token</td></tr>
+<tr><td>Session cookie</td><td>Server stores session; browser sends cookie</td><td><code>Cookie: SESSIONID=…</code></td></tr>
+</table>
+<p><b>Auth test ideas:</b> no token → 401; expired token → 401; tampered JWT (changed role) → 401; valid token of normal user on admin API → 403; user A reading user B's data by changing the ID → 403/404 (this is <b>BOLA/IDOR</b>, the #1 API security risk in the OWASP API Top 10); token not accepted after logout; refresh token flow works.</p>
+
+<h3 style="break-before: auto">A.10 REST vs SOAP vs GraphQL vs gRPC</h3>
+<table style="break-inside: avoid">
+<tr><th></th><th>REST</th><th>SOAP</th><th>GraphQL</th><th>gRPC</th></tr>
+<tr><td>Type</td><td>Architectural style</td><td>Protocol</td><td>Query language</td><td>RPC framework (Google)</td></tr>
+<tr><td>Format</td><td>JSON (mostly)</td><td>XML only (envelope)</td><td>JSON</td><td>Protocol Buffers (binary)</td></tr>
+<tr><td>Endpoints</td><td>Many (one per resource)</td><td>One, operations in WSDL</td><td>One (<code>/graphql</code>)</td><td>Service methods</td></tr>
+<tr><td>Contract</td><td>OpenAPI (optional)</td><td>WSDL (strict)</td><td>Schema (strict)</td><td>.proto file</td></tr>
+<tr><td>Strength</td><td>Simple, cacheable, widely used</td><td>Enterprise security (WS-Security), banking/legacy</td><td>Client asks exactly the fields it needs</td><td>Very fast, microservice-to-microservice</td></tr>
+<tr><td>Testing note</td><td>Status codes matter</td><td>Faults inside XML, often HTTP 500</td><td>Often HTTP 200 even with errors – check <code>errors</code> array</td><td>Needs gRPC tools (grpcurl, Postman gRPC)</td></tr>
+</table>
+
+<h3>A.11 Swagger / OpenAPI</h3>
+<ul>
+<li><b>OpenAPI Specification</b> (formerly Swagger) describes an API in YAML/JSON: endpoints, methods, parameters, request/response schemas, status codes, auth.</li>
+<li><b>Swagger UI</b> renders it as interactive docs where you can "Try it out".</li>
+<li>For a tester it is the <b>requirement document</b> for the API: derive test cases from it, import it into Postman, generate JSON schemas for validation, and do <b>contract testing</b> (does the real API match the spec?).</li>
+</ul>

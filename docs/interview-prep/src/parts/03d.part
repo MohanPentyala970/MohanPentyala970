@@ -1,0 +1,278 @@
+
+<!-- ============================================================ -->
+<h2 class="page">Part C – API automation with REST Assured</h2>
+
+<h3>What is REST Assured?</h3>
+<ul>
+<li>An open-source <b>Java library</b> for testing REST APIs, with a readable <b>BDD-style</b> syntax: <code>given()</code> (set up request) → <code>when()</code> (send) → <code>then()</code> (verify).</li>
+<li>It is <b>not a test runner</b> – use it with <b>TestNG</b> or JUnit; build with <b>Maven</b>/Gradle.</li>
+<li>Built-in: JSON/XML parsing (GPath), Hamcrest matchers, auth (basic, OAuth2), serialization of POJOs (Jackson/Gson), schema validation, logging, filters, request/response specifications.</li>
+<li>Why teams choose it: Java ecosystem (same language as Selenium/back-end), easy CI integration, very powerful for complex validations.</li>
+</ul>
+
+<h3>C.1 Setup – Maven <code>pom.xml</code> dependencies</h3>
+<pre>&lt;properties&gt;
+  &lt;maven.compiler.source&gt;17&lt;/maven.compiler.source&gt;
+  &lt;maven.compiler.target&gt;17&lt;/maven.compiler.target&gt;
+&lt;/properties&gt;
+&lt;dependencies&gt;                                    <span class="c">&lt;!-- use the latest versions --&gt;</span>
+  &lt;dependency&gt;
+    &lt;groupId&gt;io.rest-assured&lt;/groupId&gt;&lt;artifactId&gt;rest-assured&lt;/artifactId&gt;&lt;version&gt;5.5.0&lt;/version&gt;&lt;scope&gt;test&lt;/scope&gt;
+  &lt;/dependency&gt;
+  &lt;dependency&gt;                                    <span class="c">&lt;!-- JSON schema validation --&gt;</span>
+    &lt;groupId&gt;io.rest-assured&lt;/groupId&gt;&lt;artifactId&gt;json-schema-validator&lt;/artifactId&gt;&lt;version&gt;5.5.0&lt;/version&gt;&lt;scope&gt;test&lt;/scope&gt;
+  &lt;/dependency&gt;
+  &lt;dependency&gt;
+    &lt;groupId&gt;org.testng&lt;/groupId&gt;&lt;artifactId&gt;testng&lt;/artifactId&gt;&lt;version&gt;7.10.2&lt;/version&gt;&lt;scope&gt;test&lt;/scope&gt;
+  &lt;/dependency&gt;
+  &lt;dependency&gt;                                    <span class="c">&lt;!-- POJO ↔ JSON --&gt;</span>
+    &lt;groupId&gt;com.fasterxml.jackson.core&lt;/groupId&gt;&lt;artifactId&gt;jackson-databind&lt;/artifactId&gt;&lt;version&gt;2.17.2&lt;/version&gt;
+  &lt;/dependency&gt;
+  &lt;dependency&gt;                                    <span class="c">&lt;!-- random test data --&gt;</span>
+    &lt;groupId&gt;net.datafaker&lt;/groupId&gt;&lt;artifactId&gt;datafaker&lt;/artifactId&gt;&lt;version&gt;2.3.1&lt;/version&gt;
+  &lt;/dependency&gt;
+  &lt;dependency&gt;                                    <span class="c">&lt;!-- reports: request/response attached --&gt;</span>
+    &lt;groupId&gt;io.qameta.allure&lt;/groupId&gt;&lt;artifactId&gt;allure-rest-assured&lt;/artifactId&gt;&lt;version&gt;2.29.0&lt;/version&gt;
+  &lt;/dependency&gt;
+  &lt;dependency&gt;
+    &lt;groupId&gt;io.qameta.allure&lt;/groupId&gt;&lt;artifactId&gt;allure-testng&lt;/artifactId&gt;&lt;version&gt;2.29.0&lt;/version&gt;
+  &lt;/dependency&gt;
+&lt;/dependencies&gt;
+<span class="c">&lt;!-- maven-surefire-plugin points to testng.xml: &lt;suiteXmlFile&gt;${suiteXmlFile}&lt;/suiteXmlFile&gt; --&gt;</span></pre>
+<p>Static imports used in every test:</p>
+<pre>import static io.restassured.RestAssured.*;
+import static org.hamcrest.Matchers.*;
+import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;</pre>
+
+<h3>C.2 First tests – GET, POST, PUT, PATCH, DELETE</h3>
+<pre>public class UserCrudTest {
+
+    private static final String BASE = "https://api.shop.com/v1";
+    private static final String TOKEN = System.getenv("API_TOKEN");
+
+    @Test
+    public void getUserById() {
+        given()
+            .baseUri(BASE)
+            .header("Authorization", "Bearer " + TOKEN)
+            .pathParam("id", 101)
+        .when()
+            .get("/users/{id}")
+        .then()
+            .statusCode(200)
+            .contentType(ContentType.JSON)
+            .body("id", equalTo(101))
+            .body("email", containsString("@"))
+            .time(lessThan(2000L));                      <span class="c">// response time in ms</span>
+    }
+
+    @Test
+    public void listUsersWithQueryParams() {
+        given().baseUri(BASE).auth().oauth2(TOKEN)
+            .queryParam("role", "QA")
+            .queryParam("page", 1)
+        .when().get("/users")
+        .then().statusCode(200)
+            .body("data.size()", greaterThan(0))
+            .body("data.role", everyItem(equalTo("QA")));
+    }
+
+    @Test
+    public void createUser() {
+        String body = """
+            { "name": "Mohan", "email": "mohan.%d@test.com", "role": "QA" }
+            """.formatted(System.currentTimeMillis());
+
+        given().baseUri(BASE).auth().oauth2(TOKEN)
+            .contentType(ContentType.JSON)
+            .body(body)
+        .when().post("/users")
+        .then().statusCode(201)
+            .header("Location", notNullValue())
+            .body("id", notNullValue())
+            .body("name", equalTo("Mohan"));
+    }
+
+    @Test
+    public void updateUserFully() {                       <span class="c">// PUT = full replacement</span>
+        given().baseUri(BASE).auth().oauth2(TOKEN).contentType(ContentType.JSON)
+            .body(Map.of("name", "Mohan K", "email", "mohan.k@test.com", "role", "DEV"))
+        .when().put("/users/{id}", 101)
+        .then().statusCode(200).body("role", equalTo("DEV"));
+    }
+
+    @Test
+    public void updateUserPartially() {                   <span class="c">// PATCH = only given fields</span>
+        given().baseUri(BASE).auth().oauth2(TOKEN).contentType(ContentType.JSON)
+            .body(Map.of("role", "ADMIN"))
+        .when().patch("/users/{id}", 101)
+        .then().statusCode(200).body("role", equalTo("ADMIN"));
+    }
+
+    @Test
+    public void deleteUser() {
+        given().baseUri(BASE).auth().oauth2(TOKEN)
+        .when().delete("/users/{id}", 101)
+        .then().statusCode(204);
+    }
+}</pre>
+<p><b>Ways to send a body:</b> JSON string, <code>Map</code>, a <b>POJO</b> (best – section C.4), or a file (<code>.body(new File("src/test/resources/payloads/user.json"))</code>). Form data: <code>.formParam("k","v")</code>. File upload: <code>.multiPart("file", new File("resume.pdf"))</code>.</p>
+
+<h3>C.3 Assertions, extraction and logging</h3>
+<pre><span class="c">// Hamcrest matchers inside then()</span>
+.body("data.id", hasItems(1, 2))
+.body("data", hasSize(10))
+.body("data[0].skills", hasItem("Java"))
+.body("data.find { it.id == 2 }.email", equalTo("ravi@test.com"))
+.body("total", greaterThanOrEqualTo(1))
+.body("message", anyOf(equalTo("Created"), equalTo("OK")))
+.body("$", hasKey("page"))                     <span class="c">// root object has key</span>
+.header("Content-Type", containsString("json"))
+
+<span class="c">// Extract values to use later or assert with TestNG</span>
+Response res = given().spec(spec).when().get("/users").then().statusCode(200).extract().response();
+
+int total          = res.path("total");
+String firstEmail  = res.jsonPath().getString("data[0].email");
+List&lt;String&gt; names = res.jsonPath().getList("data.name");
+List&lt;Integer&gt; ids  = res.jsonPath().getList("data.id", Integer.class);
+String header      = res.getHeader("X-Request-ID");
+long timeMs        = res.getTime();
+
+Assert.assertEquals(names.size(), res.jsonPath().getInt("data.size()"));
+Assert.assertTrue(names.contains("Mohan"));
+
+<span class="c">// Logging</span>
+given().log().all()                      <span class="c">// log full request</span>
+.then().log().ifValidationFails()        <span class="c">// log response only on failure – best for CI</span>
+.then().log().body()</pre>
+
+<h3>C.4 POJOs – serialization and deserialization</h3>
+<ul>
+<li><b>Serialization</b> = Java object → JSON (request body). <b>Deserialization</b> = JSON → Java object (response). REST Assured does both automatically with Jackson.</li>
+<li>Why POJOs: type safety, reusable payloads, easy to build variations for negative tests, cleaner assertions.</li>
+</ul>
+<div class="file">src/main/java/com/shop/api/models/User.java</div>
+<pre>@JsonInclude(JsonInclude.Include.NON_NULL)          <span class="c">// skip null fields in JSON</span>
+@JsonIgnoreProperties(ignoreUnknown = true)          <span class="c">// ignore extra fields in responses</span>
+public class User {
+    private Integer id;
+    private String name;
+    private String email;
+    private String role;
+
+    public User() {}                                 <span class="c">// needed by Jackson</span>
+    public User(String name, String email, String role) {
+        this.name = name; this.email = email; this.role = role;
+    }
+    <span class="c">// getters and setters (or Lombok @Data @Builder @NoArgsConstructor @AllArgsConstructor)</span>
+    public Integer getId() { return id; }           public void setId(Integer id) { this.id = id; }
+    public String getName() { return name; }        public void setName(String name) { this.name = name; }
+    public String getEmail() { return email; }      public void setEmail(String email) { this.email = email; }
+    public String getRole() { return role; }        public void setRole(String role) { this.role = role; }
+}</pre>
+<pre>User request = new User("Mohan", "mohan@test.com", "QA");
+
+User created = given().spec(spec).body(request)          <span class="c">// serialization</span>
+    .when().post("/users")
+    .then().statusCode(201)
+    .extract().as(User.class);                            <span class="c">// deserialization</span>
+
+Assert.assertNotNull(created.getId());
+Assert.assertEquals(created.getEmail(), request.getEmail());
+
+<span class="c">// List response → array of POJOs</span>
+List&lt;User&gt; users = given().spec(spec).get("/users").jsonPath().getList("data", User.class);</pre>
+
+<h3>C.5 Authentication in REST Assured</h3>
+<pre>given().auth().preemptive().basic("user", "pass")          <span class="c">// Basic auth (sends header immediately)</span>
+given().auth().oauth2(accessToken)                         <span class="c">// Bearer token</span>
+given().header("Authorization", "Bearer " + token)        <span class="c">// same, manually</span>
+given().header("x-api-key", apiKey)                        <span class="c">// API key</span>
+given().cookie("SESSIONID", sessionId)                     <span class="c">// session cookie</span>
+
+<span class="c">// OAuth 2.0 client-credentials: get a token first</span>
+String accessToken = given()
+        .contentType(ContentType.URLENC)
+        .formParam("grant_type", "client_credentials")
+        .formParam("client_id", System.getenv("CLIENT_ID"))
+        .formParam("client_secret", System.getenv("CLIENT_SECRET"))
+    .when().post("https://auth.shop.com/oauth2/token")
+    .then().statusCode(200)
+    .extract().path("access_token");</pre>
+
+<h3>C.6 JSON schema validation</h3>
+<div class="file">src/test/resources/schemas/user-schema.json</div>
+<pre>{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["id", "name", "email"],
+  "properties": {
+    "id":    { "type": "integer" },
+    "name":  { "type": "string", "minLength": 2, "maxLength": 50 },
+    "email": { "type": "string", "format": "email" },
+    "role":  { "type": "string", "enum": ["QA", "DEV", "ADMIN"] }
+  },
+  "additionalProperties": false
+}</pre>
+<pre>given().spec(spec).when().get("/users/{id}", 101)
+.then().statusCode(200)
+       .body(matchesJsonSchemaInClasspath("schemas/user-schema.json"));</pre>
+<p>Schema validation catches <b>contract</b> breaks (field renamed, type changed, field removed) in one assertion – great for regression.</p>
+
+<h3>C.7 Request and response specifications (remove duplication)</h3>
+<pre>RequestSpecification reqSpec = new RequestSpecBuilder()
+        .setBaseUri(Config.get("baseUrl"))
+        .setBasePath("/v1")
+        .setContentType(ContentType.JSON)
+        .addHeader("Authorization", "Bearer " + TokenManager.getToken())
+        .addFilter(new AllureRestAssured())          <span class="c">// attach request/response to report</span>
+        .log(LogDetail.URI)
+        .build();
+
+ResponseSpecification okSpec = new ResponseSpecBuilder()
+        .expectContentType(ContentType.JSON)
+        .expectResponseTime(lessThan(3000L))
+        .build();
+
+given().spec(reqSpec).when().get("/users").then().spec(okSpec).statusCode(200);</pre>
+
+<h3>C.8 Chaining requests – end-to-end CRUD flow</h3>
+<pre>@Test
+public void userLifecycle() {
+    User newUser = UserFactory.random();
+
+    int id = given().spec(reqSpec).body(newUser)
+             .when().post("/users")
+             .then().statusCode(201).extract().path("id");          <span class="c">// 1. create → capture id</span>
+
+    given().spec(reqSpec).when().get("/users/{id}", id)
+           .then().statusCode(200).body("email", equalTo(newUser.getEmail()));   <span class="c">// 2. read</span>
+
+    given().spec(reqSpec).body(Map.of("role", "DEV"))
+           .when().patch("/users/{id}", id)
+           .then().statusCode(200).body("role", equalTo("DEV"));    <span class="c">// 3. update</span>
+
+    given().spec(reqSpec).when().delete("/users/{id}", id).then().statusCode(204);   <span class="c">// 4. delete</span>
+    given().spec(reqSpec).when().get("/users/{id}", id).then().statusCode(404);      <span class="c">// 5. verify gone</span>
+}</pre>
+
+<h3>C.9 Data-driven negative tests (TestNG DataProvider)</h3>
+<pre>@DataProvider(name = "invalidUsers")
+public Object[][] invalidUsers() {
+    return new Object[][] {
+        { "missing email",  new User("Mohan", null, "QA"),          400, "email is required" },
+        { "invalid email",  new User("Mohan", "abc", "QA"),         400, "email must be valid" },
+        { "short name",     new User("M", "m1@test.com", "QA"),     400, "name must be 2-50 characters" },
+        { "invalid role",   new User("Mohan", "m2@test.com", "CEO"), 400, "role must be one of" },
+    };
+}
+
+@Test(dataProvider = "invalidUsers")
+public void createUserValidation(String caseName, User body, int status, String message) {
+    given().spec(reqSpec).body(body)
+    .when().post("/users")
+    .then().statusCode(status)
+           .body("message", containsString(message));
+}</pre>
+<p>Data can also come from JSON/CSV/Excel files (Jackson or Apache POI) in <code>src/test/resources/testdata</code>.</p>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>API Testing – Manual (Postman) &amp; Automation (REST Assured) – Interview Prep</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.flow.wrap { flex-wrap: wrap; }
+.flow.v { flex-direction: column; gap: 2px; }
+.flow.v .node { width: 92%; text-align: left; font-weight: normal; }
+.flow.v .arrow { font-size: 12pt; }
+.code-1 { color:#1d4ed8; font-weight:bold } .code-2 { color:#15803d; font-weight:bold } .code-3 { color:#7c3aed; font-weight:bold }
+.code-4 { color:#b45309; font-weight:bold } .code-5 { color:#b91c1c; font-weight:bold }
+</style></head><body>
+
+<h1>API Testing – Manual &amp; Automation</h1>
+<div class="subtitle">From basics to framework · Postman for manual testing · <b>REST Assured (Java) + TestNG + Maven</b> for automation · tuned to Mohan's resume</div>
+
+<div class="box"><b>Why REST Assured?</b> Your resume lists Postman, RestSharp (C#) and Rest Assured (Java). For product companies in Hyderabad, <b>REST Assured + Java</b> is the API automation stack asked most often, and it pairs with Selenium + Java + TestNG. RestSharp is almost the same idea in C# – if asked, say "same concepts, C# syntax" (a short mapping is in section C.12).</div>
+
+<h3>Contents</h3>
+<p><b>Part A – API theory (basics)</b></p>
+<ul class="toc">
+<li>A.1 What is an API · A.2 How an API call works · A.3 Request &amp; response anatomy · A.4 REST principles</li>
+<li>A.5 HTTP methods · A.6 <b>Status codes</b> · A.7 Headers · A.8 JSON, XML, JSONPath · A.9 Authentication (Basic, API key, Bearer, OAuth 2.0, JWT)</li>
+<li>A.10 REST vs SOAP vs GraphQL vs gRPC · A.11 Swagger / OpenAPI</li>
+</ul>
+<p><b>Part B – Manual API testing (Postman)</b></p>
+<ul class="toc">
+<li>B.1 What to test in an API · B.2 Test case design – CRUD + login · B.3 Postman (collections, environments, scripts, chaining, Newman) · B.4 curl · B.5 API bug report</li>
+</ul>
+<p><b>Part C – Automation with REST Assured</b></p>
+<ul class="toc">
+<li>C.1 Setup · C.2 First tests (GET/POST/PUT/PATCH/DELETE) · C.3 Assertions &amp; extraction · C.4 POJOs · C.5 Auth · C.6 Schema validation</li>
+<li>C.7 Specifications · C.8 Chaining · C.9 Data-driven · C.10 <b>Framework structure + full code</b> · C.11 Execution, CI, reports · C.12 RestSharp mapping</li>
+</ul>
+<p><b>Part D – Interview Q&amp;A, Java programs on API data, revision sheet</b></p>
+
+<!-- ============================================================ -->
+<h2 class="page">Part A – API theory</h2>
+
+<h3>A.1 What is an API?</h3>
+<ul>
+<li><b>API = Application Programming Interface</b> – a contract that lets one software system talk to another: "send me a request in this format, I'll send a response in that format".</li>
+<li><b>Restaurant analogy:</b> you (client) don't go into the kitchen (server/database). You give your order to the <b>waiter (API)</b> using the <b>menu (API documentation)</b>; the waiter brings back your food (<b>response</b>).</li>
+<li>Examples: a mobile app fetching your orders, the Paytm/UPI payment step in a shopping site, Google Maps inside Swiggy, the login of a web app calling <code>/auth/login</code>.</li>
+<li><b>Web API / web service</b>: an API accessed over HTTP(S). All web services are APIs; not all APIs are web services (e.g. a Java library API).</li>
+<li>Modern apps are API-first: the <b>UI is just one client</b> of the same APIs that mobile apps and partners use.</li>
+</ul>
+<h4>Why API testing matters (say this in interviews)</h4>
+<ul>
+<li><b>Earlier</b> – APIs are ready before the UI, so testing can start sooner (shift-left).</li>
+<li><b>Faster and more stable</b> – no browser; an API test runs in milliseconds and rarely flakes.</li>
+<li><b>Deeper coverage</b> – business rules, validations, security and edge cases that the UI may hide.</li>
+<li><b>Test pyramid</b> – many unit tests, a solid API layer, fewer UI tests.</li>
+</ul>
+
+<h3>A.2 How an API call works (behind the scenes)</h3>
+<div class="flow v">
+ <div class="node"><b>1. Client</b> (Postman, browser app, mobile app, REST Assured test) builds a request: method + URL + headers + body.</div><div class="arrow">↓</div>
+ <div class="node"><b>2. DNS</b> resolves <code>api.shop.com</code> to an IP address.</div><div class="arrow">↓</div>
+ <div class="node"><b>3. Connection</b> – TCP handshake, then <b>TLS</b> handshake for HTTPS (encrypted channel).</div><div class="arrow">↓</div>
+ <div class="node"><b>4. API gateway / load balancer</b> – checks auth/API key, rate limits, routes to the right service instance.</div><div class="arrow">↓</div>
+ <div class="node"><b>5. Server / microservice</b> – validates input, applies business logic, calls database or other services.</div><div class="arrow">↓</div>
+ <div class="node"><b>6. Response</b> – status code + headers + body (usually JSON) travels back to the client.</div>
+</div>
+<p><b>Where defects appear:</b> wrong validation (step 5 accepts bad data), wrong status code, wrong data from DB, missing auth check (step 4), slow response, gateway errors (502/504), wrong error messages.</p>
+
+<h3>A.3 Anatomy of a request and a response</h3>
+<pre><span class="c">// REQUEST</span>
+POST https://api.shop.com/v1/users?notify=true        <span class="c">← method + base URL + path + query parameter</span>
+Content-Type: application/json                       <span class="c">← headers</span>
+Accept: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+
+{ "name": "Mohan", "email": "mohan@test.com", "role": "QA" }   <span class="c">← body (payload)</span>
+
+<span class="c">// RESPONSE</span>
+HTTP/1.1 201 Created                                  <span class="c">← status line: status code + reason</span>
+Content-Type: application/json                        <span class="c">← response headers</span>
+Location: /v1/users/101
+
+{ "id": 101, "name": "Mohan", "email": "mohan@test.com", "role": "QA", "createdAt": "2026-12-17T10:15:00Z" }</pre>
+<table>
+<tr><th>Part</th><th>Example</th><th>Meaning</th></tr>
+<tr><td>Base URL</td><td><code>https://api.shop.com</code></td><td>Server address (changes per environment: QA, staging, prod)</td></tr>
+<tr><td>Endpoint / resource path</td><td><code>/v1/users</code></td><td>The resource; <code>v1</code> = API version</td></tr>
+<tr><td><b>Path parameter</b></td><td><code>/v1/users/<b>101</b></code></td><td>Identifies <i>one</i> resource – part of the path</td></tr>
+<tr><td><b>Query parameter</b></td><td><code>/v1/users?<b>role=QA&amp;page=2</b></code></td><td>Filter, sort, paginate – after <code>?</code>, joined by <code>&amp;</code></td></tr>
+<tr><td>Headers</td><td><code>Content-Type</code>, <code>Authorization</code></td><td>Metadata about the request/response</td></tr>
+<tr><td>Body / payload</td><td>JSON object</td><td>Data sent (POST/PUT/PATCH) or returned</td></tr>
+</table>
+
+<h3>A.4 REST – what makes an API "RESTful"</h3>
+<p><b>REST</b> (Representational State Transfer) is an architectural style (Roy Fielding, 2000), not a protocol. Key principles:</p>
+<ul>
+<li><b>Client–server</b> – UI and data storage are separated.</li>
+<li><b>Stateless</b> – every request carries everything needed (e.g. the token); the server doesn't remember previous requests.</li>
+<li><b>Resource-based URLs</b> – nouns, not verbs: <code>GET /users/101</code>, not <code>/getUser?id=101</code>.</li>
+<li><b>Uniform interface</b> – standard HTTP methods and status codes.</li>
+<li><b>Cacheable</b> – responses say whether they can be cached.</li>
+<li><b>Layered system</b> – client doesn't know if it talks to a gateway, cache or the real server.</li>
+<li>Usually <b>JSON</b>, but can be XML or others.</li>
+</ul>
+
+<h3>A.5 HTTP methods</h3>
+<table>
+<tr><th>Method</th><th>Purpose (CRUD)</th><th>Body?</th><th>Typical success</th><th>Idempotent?</th><th>Safe?</th></tr>
+<tr><td><b>GET</b></td><td>Read a resource / list</td><td>No</td><td>200</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><b>POST</b></td><td>Create a new resource / trigger an action</td><td>Yes</td><td>201 (or 200)</td><td><b>No</b></td><td>No</td></tr>
+<tr><td><b>PUT</b></td><td><b>Replace</b> the whole resource</td><td>Yes (full object)</td><td>200 / 204</td><td>Yes</td><td>No</td></tr>
+<tr><td><b>PATCH</b></td><td><b>Partially</b> update (only given fields)</td><td>Yes (some fields)</td><td>200 / 204</td><td>Not guaranteed</td><td>No</td></tr>
+<tr><td><b>DELETE</b></td><td>Delete a resource</td><td>Usually no</td><td>200 / 204</td><td>Yes</td><td>No</td></tr>
+<tr><td>HEAD</td><td>Like GET but headers only</td><td>No</td><td>200</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>OPTIONS</td><td>Which methods are allowed (CORS preflight)</td><td>No</td><td>200 / 204</td><td>Yes</td><td>Yes</td></tr>
+</table>
+<ul>
+<li><b>Idempotent</b> = calling it once or 10 times leaves the server in the <i>same state</i>. Two identical POSTs create two orders; two identical PUTs leave one updated user. (Test this – duplicate payment bugs come from here.)</li>
+<li><b>Safe</b> = doesn't change data (GET, HEAD, OPTIONS).</li>
+<li><b>PUT vs PATCH</b>: PUT <code>{"name":"Mohan"}</code> on a user with name+email may <i>remove</i> email (replaced); PATCH changes only the name.</li>
+<li><b>PUT vs POST</b>: POST to a collection creates a new ID (<code>POST /users</code>); PUT targets a known URL (<code>PUT /users/101</code>).</li>
+</ul>

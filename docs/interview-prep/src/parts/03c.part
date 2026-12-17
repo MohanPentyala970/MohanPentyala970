@@ -1,0 +1,160 @@
+
+<!-- ============================================================ -->
+<h2 class="page">Part B – Manual API testing</h2>
+
+<h3>B.1 What to test in an API – checklist</h3>
+<table>
+<tr><th>Area</th><th>Checks</th></tr>
+<tr><td>Status code</td><td>Correct code for success and for every error case</td></tr>
+<tr><td>Response body</td><td>Correct values, data types, no missing/extra fields, correct calculations</td></tr>
+<tr><td>Schema / contract</td><td>Matches OpenAPI/JSON schema (required fields, types, formats like email/date)</td></tr>
+<tr><td>Headers</td><td>Content-Type, Location, caching, security headers, no sensitive info (server version)</td></tr>
+<tr><td>Data persistence</td><td>POST/PUT really saved – verify with GET or DB query</td></tr>
+<tr><td>Negative / validation</td><td>Missing required fields, wrong types, invalid formats, empty body, extra unknown fields, special characters, very long strings</td></tr>
+<tr><td>Boundary values</td><td>min-1, min, max, max+1 for lengths and numbers; 0, negative, decimals</td></tr>
+<tr><td>Authentication / authorization</td><td>No/expired/invalid token, roles, access to other users' data (IDOR)</td></tr>
+<tr><td>Error messages</td><td>Clear, consistent format; no stack traces, SQL or internal details</td></tr>
+<tr><td>Idempotency &amp; duplicates</td><td>Repeat PUT/DELETE; duplicate POST (double payment); concurrent updates</td></tr>
+<tr><td>Pagination, filtering, sorting</td><td>page/size limits, last page, invalid page, sort order, filter combinations</td></tr>
+<tr><td>Performance</td><td>Response time SLA, behaviour under load (JMeter), rate limiting (429)</td></tr>
+<tr><td>Security</td><td>SQL/NoSQL injection, XSS in stored fields, HTTPS only, CORS, mass assignment (sending <code>"role":"admin"</code>)</td></tr>
+<tr><td>Integration</td><td>Downstream effects – email sent, order in DB, event published, other services updated</td></tr>
+</table>
+
+<h3>B.2 Test case design – Users API (CRUD)</h3>
+<p>API under test: <code>POST /users</code>, <code>GET /users</code>, <code>GET /users/{id}</code>, <code>PUT /users/{id}</code>, <code>PATCH /users/{id}</code>, <code>DELETE /users/{id}</code>. Required: name (2–50 chars), email (unique, valid). Optional: role (QA/DEV/ADMIN).</p>
+<table>
+<tr><th>#</th><th>Scenario</th><th>Request</th><th>Expected</th></tr>
+<tr><td>1</td><td>Create user with valid data</td><td>POST valid body</td><td>201, id generated, body echoes data, Location header</td></tr>
+<tr><td>2</td><td>Create user – only required fields</td><td>POST name+email</td><td>201, role = default value</td></tr>
+<tr><td>3</td><td>Missing required field (email)</td><td>POST without email</td><td>400, message "email is required"</td></tr>
+<tr><td>4</td><td>Invalid email format</td><td><code>"email":"abc"</code></td><td>400/422</td></tr>
+<tr><td>5</td><td>Duplicate email</td><td>POST same email twice</td><td>409 Conflict</td></tr>
+<tr><td>6</td><td>Boundary – name 1, 2, 50, 51 chars</td><td>POST</td><td>400, 201, 201, 400</td></tr>
+<tr><td>7</td><td>Wrong data type</td><td><code>"name": 123</code></td><td>400</td></tr>
+<tr><td>8</td><td>Invalid enum</td><td><code>"role":"MANAGER"</code></td><td>400</td></tr>
+<tr><td>9</td><td>Mass assignment</td><td><code>"id": 1, "isAdmin": true</code></td><td>Ignored or 400 – never applied</td></tr>
+<tr><td>10</td><td>Malformed JSON / empty body</td><td><code>{"name":</code></td><td>400 (not 500)</td></tr>
+<tr><td>11</td><td>Wrong Content-Type</td><td><code>text/plain</code></td><td>415</td></tr>
+<tr><td>12</td><td>Get user by valid id</td><td>GET /users/101</td><td>200, correct data, schema valid</td></tr>
+<tr><td>13</td><td>Get non-existing id</td><td>GET /users/999999</td><td>404</td></tr>
+<tr><td>14</td><td>Invalid id format</td><td>GET /users/abc</td><td>400 (or 404) – not 500</td></tr>
+<tr><td>15</td><td>List with pagination</td><td>GET /users?page=2&amp;size=10</td><td>200, 10 items, correct page metadata</td></tr>
+<tr><td>16</td><td>Filter &amp; sort</td><td>GET /users?role=QA&amp;sort=name</td><td>Only QA users, sorted by name</td></tr>
+<tr><td>17</td><td>Full update</td><td>PUT /users/101 full body</td><td>200, all fields replaced; GET confirms</td></tr>
+<tr><td>18</td><td>Partial update</td><td>PATCH /users/101 <code>{"role":"DEV"}</code></td><td>200, only role changed</td></tr>
+<tr><td>19</td><td>Update non-existing user</td><td>PUT /users/999999</td><td>404</td></tr>
+<tr><td>20</td><td>Delete user</td><td>DELETE /users/101</td><td>204; then GET → 404</td></tr>
+<tr><td>21</td><td>Delete again</td><td>DELETE /users/101</td><td>404 (or 204) – consistent with spec</td></tr>
+<tr><td>22</td><td>No token</td><td>Any call without Authorization</td><td>401</td></tr>
+<tr><td>23</td><td>Normal user deletes another user</td><td>DELETE with USER token</td><td>403</td></tr>
+<tr><td>24</td><td>SQL injection in query</td><td><code>?name=' OR 1=1--</code></td><td>No data leak, 400 or empty result</td></tr>
+<tr><td>25</td><td>Response time</td><td>GET /users</td><td>&lt; 1 s (as per SLA)</td></tr>
+</table>
+
+<h3>B.2.1 Login API test cases (<code>POST /auth/login</code>)</h3>
+<table>
+<tr><th>Scenario</th><th>Expected</th></tr>
+<tr><td>Valid credentials</td><td>200, token present, token works on a protected API, expiry as configured</td></tr>
+<tr><td>Wrong password / unknown user</td><td>401 with the <b>same generic message</b> (no user enumeration)</td></tr>
+<tr><td>Missing username / password / empty body</td><td>400</td></tr>
+<tr><td>Email in uppercase / with spaces</td><td>As per requirement (usually accepted / trimmed)</td></tr>
+<tr><td>5 wrong attempts</td><td>Account locked or 429</td></tr>
+<tr><td>Response doesn't contain password or hash</td><td>Pass</td></tr>
+<tr><td>SQL injection in username</td><td>401/400, never 200 or 500</td></tr>
+<tr><td>Expired token used later</td><td>401</td></tr>
+<tr><td>Token after logout</td><td>401 (token revoked)</td></tr>
+<tr><td>GET instead of POST</td><td>405</td></tr>
+</table>
+
+<h3 style="break-before: page">B.3 Postman – everything you need</h3>
+<ul>
+<li><b>Collection</b> – folder of requests (e.g. "Users API") – can be shared, versioned, run together.</li>
+<li><b>Environment</b> – set of variables per environment: <code>{{baseUrl}}</code>, <code>{{token}}</code> for QA / staging.</li>
+<li><b>Variable scopes</b> (narrow wins): local → data → environment → collection → global.</li>
+<li><b>Pre-request script</b> – JavaScript that runs <i>before</i> the request (generate data, fetch token).</li>
+<li><b>Tests (post-response script)</b> – JavaScript assertions that run <i>after</i> the response.</li>
+<li><b>Chaining</b> – save a value from one response (token, id) into a variable and use it in the next request.</li>
+<li><b>Collection Runner</b> – run the whole collection, with a <b>CSV/JSON data file</b> for data-driven testing.</li>
+<li><b>Newman</b> – command-line runner for CI (Jenkins/GitHub Actions).</li>
+<li>Others: mock servers, monitors, import OpenAPI/curl, code snippets (generate Java/C#/curl code), authorization helpers (OAuth 2.0), console for debugging.</li>
+</ul>
+
+<h4>Tests tab examples</h4>
+<pre>pm.test("Status code is 201", () => {
+  pm.response.to.have.status(201);
+});
+
+pm.test("Response time below 1000 ms", () => {
+  pm.expect(pm.response.responseTime).to.be.below(1000);
+});
+
+const body = pm.response.json();
+
+pm.test("User created with correct data", () => {
+  pm.expect(body.id).to.be.a("number");
+  pm.expect(body.name).to.eql(pm.environment.get("userName"));
+  pm.expect(body.email).to.include("@");
+});
+
+pm.test("Content-Type is JSON", () => {
+  pm.response.to.have.header("Content-Type");
+  pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json");
+});
+
+<span class="c">// Chaining: save id for the next requests (GET/PUT/DELETE {{userId}})</span>
+pm.environment.set("userId", body.id);
+
+<span class="c">// Schema validation</span>
+const schema = {
+  type: "object",
+  required: ["id", "name", "email"],
+  properties: { id: { type: "number" }, name: { type: "string" }, email: { type: "string" } }
+};
+pm.test("Schema is valid", () => pm.response.to.have.jsonSchema(schema));</pre>
+
+<h4>Login once and reuse the token (chaining)</h4>
+<pre><span class="c">// Tests tab of "POST {{baseUrl}}/auth/login"</span>
+const json = pm.response.json();
+pm.environment.set("token", json.token);
+
+<span class="c">// Every other request: Authorization tab → Bearer Token → {{token}}
+// (or set it once at collection level so all requests inherit it)</span>
+
+<span class="c">// Pre-request script: unique data for each run</span>
+pm.environment.set("userEmail", `qa_${Date.now()}@test.com`);
+pm.environment.set("userName", pm.variables.replaceIn("{{$randomFirstName}}"));</pre>
+
+<h4>Data-driven &amp; CI with Newman</h4>
+<pre><span class="c"># users.csv</span>
+name,email,expectedStatus
+Mohan,mohan@test.com,201
+,blank@test.com,400
+Ravi,invalid-email,400
+
+<span class="c"># In the request body use {{name}}, {{email}}; in Tests:
+# pm.response.to.have.status(Number(pm.iterationData.get("expectedStatus")));</span>
+
+npm install -g newman newman-reporter-htmlextra
+newman run Users.postman_collection.json -e QA.postman_environment.json \
+       -d users.csv -r cli,htmlextra,junit --reporter-junit-export results/newman.xml</pre>
+
+<h3>B.4 curl – quick API calls from the terminal</h3>
+<pre>curl -i https://api.shop.com/v1/users/101 -H "Authorization: Bearer $TOKEN"     <span class="c"># -i shows headers</span>
+
+curl -X POST https://api.shop.com/v1/users \
+     -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
+     -d '{"name":"Mohan","email":"mohan@test.com"}'
+
+curl -X DELETE https://api.shop.com/v1/users/101 -H "Authorization: Bearer $TOKEN" -w "%{http_code}\n"</pre>
+<p>Tip: Postman → Code → cURL, and browser DevTools → Network → right-click a request → <i>Copy as cURL</i>. Attach the curl command to bug reports so developers can reproduce in seconds.</p>
+
+<h3>B.5 How to write an API bug report</h3>
+<ul>
+<li><b>Title:</b> "POST /v1/users returns 500 when email contains a plus sign".</li>
+<li><b>Environment</b> (QA/staging, build/version), <b>endpoint and method</b>.</li>
+<li><b>Request</b>: headers (mask tokens), body – or the curl command.</li>
+<li><b>Expected</b> vs <b>actual</b>: status code + response body.</li>
+<li><b>Correlation / request ID</b> and timestamp so devs can find server logs.</li>
+<li>Frequency, impact, and the related requirement/spec line.</li>
+</ul>

@@ -1,0 +1,443 @@
+
+<!-- ============================================================ -->
+<h2 class="page">C.10 Framework design – structure + full code</h2>
+
+<h3>Folder structure (Maven + TestNG + REST Assured)</h3>
+<pre>api-automation-framework/
+├── pom.xml                              <span class="c"># dependencies + surefire plugin</span>
+├── testng.xml                           <span class="c"># regression suite (parallel)</span>
+├── testng-smoke.xml                     <span class="c"># smoke suite (groups = smoke)</span>
+├── Jenkinsfile
+├── src/main/java/com/shop/api/
+│   ├── config/ConfigManager.java        <span class="c"># reads qa/staging properties + env variables</span>
+│   ├── constants/Endpoints.java         <span class="c"># all endpoint paths in one place</span>
+│   ├── specs/SpecFactory.java           <span class="c"># Request/Response specifications</span>
+│   ├── auth/TokenManager.java           <span class="c"># login once, cache token, refresh on expiry</span>
+│   ├── clients/AuthClient.java          <span class="c"># API layer – one client per resource</span>
+│   ├── clients/UserClient.java
+│   ├── models/User.java  LoginRequest.java  ErrorResponse.java   <span class="c"># POJOs</span>
+│   └── data/UserFactory.java            <span class="c"># unique random test data (Datafaker)</span>
+├── src/test/java/com/shop/tests/
+│   ├── base/BaseTest.java               <span class="c"># common setup + cleanup of created data</span>
+│   ├── auth/LoginTest.java
+│   ├── users/CreateUserTest.java
+│   ├── users/GetUserTest.java
+│   ├── users/UserLifecycleTest.java
+│   └── listeners/TestListener.java      <span class="c"># logging, retry, reporting hooks</span>
+└── src/test/resources/
+    ├── config/qa.properties  staging.properties
+    ├── schemas/user-schema.json
+    └── testdata/invalid-users.json</pre>
+
+<h3>The 90-second "explain your API framework" answer</h3>
+<div class="box say">"It's a Maven project with REST Assured, TestNG, Jackson and Allure, built in layers.
+<b>Config layer</b> – <code>ConfigManager</code> loads <code>qa.properties</code> or <code>staging.properties</code> based on <code>-Denv</code>, and secrets come from environment variables injected by Jenkins.
+<b>Specification layer</b> – a <code>SpecFactory</code> builds the common RequestSpecification: base URI, content type, auth header, logging and the Allure filter, so tests never repeat that setup.
+<b>Auth</b> – <code>TokenManager</code> logs in once, caches the token and refreshes it before expiry, thread-safe for parallel runs.
+<b>Client layer</b> – one client class per resource, like <code>UserClient</code> with create, get, update, delete methods returning the Response. Tests talk to clients, not to URLs, so an endpoint change is fixed in one place.
+<b>Model layer</b> – POJOs for request and response bodies, serialised with Jackson; a <code>UserFactory</code> creates unique data with Datafaker so parallel tests never clash.
+<b>Test layer</b> – TestNG classes grouped as smoke and regression, data-driven negative tests with DataProviders, JSON-schema validation for contracts, and cleanup of created data after each class.
+<b>Execution</b> – <code>mvn test -Denv=qa</code> with the suite file; Jenkins runs smoke on every build and regression nightly in parallel; Allure shows each request and response for failed tests."</div>
+
+<h3>Code – config, endpoints, specs, auth</h3>
+<div class="file">src/test/resources/config/qa.properties</div>
+<pre>base.url=https://qa-api.shop.com
+base.path=/v1
+api.user=qa.automation@shop.com
+<span class="c"># api.password is NOT stored here – it comes from the API_PASSWORD environment variable</span></pre>
+
+<div class="file">config/ConfigManager.java</div>
+<pre>public final class ConfigManager {
+    private static final Properties PROPS = new Properties();
+
+    static {
+        String env = System.getProperty("env", "qa");               <span class="c">// mvn test -Denv=staging</span>
+        String file = "config/" + env + ".properties";
+        try (InputStream in = ConfigManager.class.getClassLoader().getResourceAsStream(file)) {
+            if (in == null) throw new IllegalStateException("Config not found: " + file);
+            PROPS.load(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private ConfigManager() {}
+
+    <span class="c">/** Environment variable wins (e.g. API_PASSWORD for "api.password"), then the properties file. */</span>
+    public static String get(String key) {
+        String envValue = System.getenv(key.toUpperCase().replace('.', '_'));
+        return envValue != null ? envValue : PROPS.getProperty(key);
+    }
+}</pre>
+
+<div class="file">constants/Endpoints.java</div>
+<pre>public final class Endpoints {
+    private Endpoints() {}
+    public static final String LOGIN      = "/auth/login";
+    public static final String USERS      = "/users";
+    public static final String USER_BY_ID = "/users/{id}";
+}</pre>
+
+<div class="file">specs/SpecFactory.java</div>
+<pre>public final class SpecFactory {
+    private SpecFactory() {}
+
+    <span class="c">/** Without auth – used for login and for "no token" negative tests. */</span>
+    public static RequestSpecification base() {
+        return new RequestSpecBuilder()
+                .setBaseUri(ConfigManager.get("base.url"))
+                .setBasePath(ConfigManager.get("base.path"))
+                .setContentType(ContentType.JSON)
+                .setAccept(ContentType.JSON)
+                .addFilter(new AllureRestAssured())
+                .build();
+    }
+
+    <span class="c">/** With a valid bearer token. A new spec per call keeps parallel tests independent. */</span>
+    public static RequestSpecification authorized() {
+        return new RequestSpecBuilder()
+                .addRequestSpecification(base())
+                .addHeader("Authorization", "Bearer " + TokenManager.getToken())
+                .build();
+    }
+
+    public static ResponseSpecification jsonOk() {
+        return new ResponseSpecBuilder()
+                .expectContentType(ContentType.JSON)
+                .expectResponseTime(lessThan(3000L))
+                .build();
+    }
+}</pre>
+
+<div class="file">auth/TokenManager.java</div>
+<pre>public final class TokenManager {
+    private static String token;
+    private static Instant expiresAt = Instant.EPOCH;
+
+    private TokenManager() {}
+
+    public static synchronized String getToken() {                       <span class="c">// thread-safe</span>
+        if (token == null || Instant.now().isAfter(expiresAt.minusSeconds(60))) {
+            Response res = AuthClient.login(ConfigManager.get("api.user"), ConfigManager.get("api.password"));
+            res.then().statusCode(200);
+            token = res.path("token");
+            int expiresInSeconds = res.path("expiresIn");
+            expiresAt = Instant.now().plusSeconds(expiresInSeconds);
+        }
+        return token;
+    }
+}</pre>
+
+<h3>Code – models, data factory, clients</h3>
+<div class="file">models/LoginRequest.java</div>
+<pre>public record LoginRequest(String username, String password) {}   <span class="c">// Java 16+ record – Jackson serialises it</span></pre>
+
+<div class="file">data/UserFactory.java</div>
+<pre>public final class UserFactory {
+    private static final Faker FAKER = new Faker();
+    private UserFactory() {}
+
+    public static User random() {
+        String unique = UUID.randomUUID().toString().substring(0, 8);
+        return new User(FAKER.name().firstName(), "qa_" + unique + "@test.com", "QA");
+    }
+
+    public static User withName(String name) {
+        User u = random();
+        u.setName(name);
+        return u;
+    }
+}</pre>
+
+<div class="file">clients/AuthClient.java</div>
+<pre>public final class AuthClient {
+    private AuthClient() {}
+
+    public static Response login(String username, String password) {
+        return given().spec(SpecFactory.base())
+                .body(new LoginRequest(username, password))
+                .post(Endpoints.LOGIN);
+    }
+}</pre>
+
+<div class="file">clients/UserClient.java</div>
+<pre>public class UserClient {
+
+    public Response create(User user) {
+        return given().spec(SpecFactory.authorized()).body(user).post(Endpoints.USERS);
+    }
+
+    public Response get(int id) {
+        return given().spec(SpecFactory.authorized()).pathParam("id", id).get(Endpoints.USER_BY_ID);
+    }
+
+    public Response list(Map&lt;String, ?&gt; query) {
+        return given().spec(SpecFactory.authorized()).queryParams(query).get(Endpoints.USERS);
+    }
+
+    public Response update(int id, User user) {
+        return given().spec(SpecFactory.authorized()).pathParam("id", id).body(user).put(Endpoints.USER_BY_ID);
+    }
+
+    public Response patch(int id, Map&lt;String, Object&gt; fields) {
+        return given().spec(SpecFactory.authorized()).pathParam("id", id).body(fields).patch(Endpoints.USER_BY_ID);
+    }
+
+    public Response delete(int id) {
+        return given().spec(SpecFactory.authorized()).pathParam("id", id).delete(Endpoints.USER_BY_ID);
+    }
+
+    <span class="c">/** For negative tests: same call without a token. */</span>
+    public Response getWithoutToken(int id) {
+        return given().spec(SpecFactory.base()).pathParam("id", id).get(Endpoints.USER_BY_ID);
+    }
+}</pre>
+
+<h3>Code – base test and tests</h3>
+<div class="file">base/BaseTest.java</div>
+<pre>public abstract class BaseTest {
+    protected final UserClient userClient = new UserClient();
+    private final List&lt;Integer&gt; createdUserIds = Collections.synchronizedList(new ArrayList&lt;&gt;());
+
+    <span class="c">/** Tests register what they create; it is deleted after the class even if tests fail. */</span>
+    protected int track(int userId) {
+        createdUserIds.add(userId);
+        return userId;
+    }
+
+    @AfterClass(alwaysRun = true)
+    public void cleanUp() {
+        createdUserIds.forEach(id -> userClient.delete(id));
+    }
+}</pre>
+
+<div class="file">users/CreateUserTest.java</div>
+<pre>public class CreateUserTest extends BaseTest {
+
+    @Test(groups = {"smoke", "regression"})
+    public void createUserWithValidData() {
+        User request = UserFactory.random();
+
+        Response res = userClient.create(request);
+
+        res.then().spec(SpecFactory.jsonOk())
+           .statusCode(201)
+           .body(matchesJsonSchemaInClasspath("schemas/user-schema.json"));
+        User created = res.as(User.class);
+        track(created.getId());
+
+        Assert.assertEquals(created.getName(), request.getName());
+        Assert.assertEquals(created.getEmail(), request.getEmail());
+
+        <span class="c">// verify it was really saved</span>
+        userClient.get(created.getId()).then().statusCode(200).body("email", equalTo(request.getEmail()));
+    }
+
+    @Test(groups = "regression")
+    public void duplicateEmailIsRejected() {
+        User user = UserFactory.random();
+        track(userClient.create(user).then().statusCode(201).extract().path("id"));
+
+        userClient.create(user).then().statusCode(409).body("message", containsString("already exists"));
+    }
+
+    @DataProvider(name = "nameBoundaries")
+    public Object[][] nameBoundaries() {
+        return new Object[][] { {"M", 400}, {"Mo", 201}, {"M".repeat(50), 201}, {"M".repeat(51), 400} };
+    }
+
+    @Test(dataProvider = "nameBoundaries", groups = "regression")
+    public void nameLengthBoundaries(String name, int expectedStatus) {
+        Response res = userClient.create(UserFactory.withName(name));
+        res.then().statusCode(expectedStatus);
+        if (expectedStatus == 201) track(res.path("id"));
+    }
+
+    @Test(groups = {"smoke", "regression"})
+    public void requestWithoutTokenIsUnauthorized() {
+        userClient.getWithoutToken(1).then().statusCode(401);
+    }
+}</pre>
+
+<div class="file">auth/LoginTest.java</div>
+<pre>public class LoginTest {
+
+    @Test(groups = "smoke")
+    public void validLoginReturnsToken() {
+        AuthClient.login(ConfigManager.get("api.user"), ConfigManager.get("api.password"))
+            .then().statusCode(200)
+                   .body("token", not(emptyOrNullString()))
+                   .body("expiresIn", greaterThan(0))
+                   .body("$", not(hasKey("password")));
+    }
+
+    @DataProvider(name = "badLogins")
+    public Object[][] badLogins() {
+        return new Object[][] {
+            { "qa.automation@shop.com", "wrong-pass", 401 },
+            { "nobody@shop.com",        "Test@123",   401 },
+            { "",                       "Test@123",   400 },
+            { "' OR '1'='1",            "x",          401 },
+        };
+    }
+
+    @Test(dataProvider = "badLogins", groups = "regression")
+    public void invalidLoginIsRejected(String user, String pass, int status) {
+        AuthClient.login(user, pass).then().statusCode(status).body("token", nullValue());
+    }
+}</pre>
+
+<div class="file">listeners/TestListener.java</div>
+<pre>public class TestListener implements ITestListener {
+    @Override public void onTestStart(ITestResult r)   { System.out.println("START  " + r.getName()); }
+    @Override public void onTestSuccess(ITestResult r) { System.out.println("PASS   " + r.getName()); }
+    @Override public void onTestFailure(ITestResult r) {
+        System.out.println("FAIL   " + r.getName() + " → " + r.getThrowable().getMessage());
+        <span class="c">// request/response are already attached to Allure by the AllureRestAssured filter</span>
+    }
+}</pre>
+
+<h2>C.11 Execution, CI and reports</h2>
+<div class="file">testng.xml</div>
+<pre>&lt;!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd"&gt;
+&lt;suite name="API Regression" parallel="classes" thread-count="4"&gt;
+  &lt;listeners&gt;&lt;listener class-name="com.shop.tests.listeners.TestListener"/&gt;&lt;/listeners&gt;
+  &lt;test name="Users and Auth"&gt;
+    &lt;groups&gt;&lt;run&gt;&lt;include name="regression"/&gt;&lt;/run&gt;&lt;/groups&gt;
+    &lt;packages&gt;&lt;package name="com.shop.tests.*"/&gt;&lt;/packages&gt;
+  &lt;/test&gt;
+&lt;/suite&gt;</pre>
+<pre>mvn clean test -Denv=qa -DsuiteXmlFile=testng-smoke.xml       <span class="c"># smoke on QA</span>
+mvn clean test -Denv=staging -DsuiteXmlFile=testng.xml        <span class="c"># full regression on staging</span>
+mvn test -Dtest=CreateUserTest                                <span class="c"># one class</span>
+allure serve target/allure-results                            <span class="c"># open the Allure report</span></pre>
+
+<div class="file">Jenkinsfile</div>
+<pre>pipeline {
+  agent any
+  tools { maven 'Maven-3.9'; jdk 'JDK-17' }
+  parameters {
+    choice(name: 'ENV',   choices: ['qa', 'staging'], description: 'Environment')
+    choice(name: 'SUITE', choices: ['testng-smoke.xml', 'testng.xml'], description: 'Suite')
+  }
+  environment { API_PASSWORD = credentials('api-test-password') }   // from Jenkins credentials store
+  triggers { cron('H 1 * * *') }                                      // nightly regression
+  stages {
+    stage('Checkout') { steps { checkout scm } }
+    stage('API Tests') { steps { sh "mvn clean test -Denv=${params.ENV} -DsuiteXmlFile=${params.SUITE}" } }
+  }
+  post {
+    always {
+      junit 'target/surefire-reports/*.xml'
+      allure results: [[path: 'target/allure-results']]
+    }
+  }
+}</pre>
+<ul>
+<li><b>Parallel safety:</b> new spec per request, thread-safe TokenManager, unique test data, each test cleans its own data. Avoid changing static <code>RestAssured.baseURI</code> during tests.</li>
+<li><b>Reports:</b> Allure (each request/response attached), TestNG/Surefire XML for Jenkins trends, ExtentReports as an alternative.</li>
+<li><b>Other useful tools:</b> <b>WireMock</b> to mock dependent services, <b>Pact</b> for consumer-driven contract testing, <b>JDBC</b> to verify the database after an API call, <b>JMeter/k6</b> for load.</li>
+</ul>
+
+<h3>C.12 If they ask about RestSharp (C#) – same concepts</h3>
+<table>
+<tr><th>Concept</th><th>REST Assured (Java)</th><th>RestSharp (C#)</th></tr>
+<tr><td>Client / base URL</td><td><code>given().baseUri(url)</code></td><td><code>var client = new RestClient(new RestClientOptions(url))</code></td></tr>
+<tr><td>Request</td><td><code>.pathParam("id", 1).get("/users/{id}")</code></td><td><code>new RestRequest("users/{id}").AddUrlSegment("id", 1)</code></td></tr>
+<tr><td>Body</td><td><code>.body(user)</code></td><td><code>request.AddJsonBody(user)</code></td></tr>
+<tr><td>Auth</td><td><code>.auth().oauth2(token)</code></td><td><code>Authenticator = new JwtAuthenticator(token)</code> in options</td></tr>
+<tr><td>Execute</td><td><code>.post("/users")</code></td><td><code>await client.ExecutePostAsync&lt;User&gt;(request)</code></td></tr>
+<tr><td>Assert</td><td><code>.then().statusCode(201)</code> / TestNG</td><td><code>Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created))</code> / NUnit</td></tr>
+<tr><td>Deserialize</td><td><code>.as(User.class)</code></td><td><code>response.Data</code> (generic execute) / System.Text.Json</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 class="page">Part D – Interview Q&amp;A</h2>
+
+<h3>D.1 API concepts</h3>
+<div class="qa"><div class="q">What is an API? What is REST?</div><div class="a">An API is a contract for how two systems exchange data. REST is an architectural style using HTTP methods on resources identified by URLs, stateless requests, standard status codes, usually JSON.</div></div>
+<div class="qa"><div class="q">Difference between PUT and PATCH? PUT and POST?</div><div class="a">PUT replaces the whole resource, PATCH updates only the given fields. POST creates a new resource under a collection (server assigns the ID) and is not idempotent; PUT targets a specific URL and is idempotent.</div></div>
+<div class="qa"><div class="q">What is idempotency? Which methods are idempotent?</div><div class="a">Calling the same request many times leaves the server in the same state as calling it once. GET, PUT, DELETE, HEAD, OPTIONS are idempotent; POST is not; PATCH is not guaranteed. Important for retries and duplicate-payment bugs – many payment APIs use an Idempotency-Key header.</div></div>
+<div class="qa"><div class="q">Path parameter vs query parameter?</div><div class="a">Path parameter identifies a specific resource and is part of the path (<code>/users/101</code>). Query parameter filters, sorts or paginates (<code>/users?role=QA&amp;page=2</code>).</div></div>
+<div class="qa"><div class="q">401 vs 403? 400 vs 422? 500 vs 503?</div><div class="a">401 not authenticated, 403 authenticated but not allowed. 400 malformed request, 422 well-formed but fails business validation. 500 unhandled server error, 503 service unavailable or overloaded.</div></div>
+<div class="qa"><div class="q">What do you validate in an API response?</div><div class="a">Status code, response body values and data types, schema/contract, headers, response time, error messages, and that data was actually persisted (follow-up GET or DB check). Plus negative, auth, boundary and security cases.</div></div>
+<div class="qa"><div class="q">What is the difference between authentication and authorization? Explain OAuth 2.0 and JWT.</div><div class="a">Authentication verifies identity; authorization checks permissions. OAuth 2.0 is a framework where a client obtains an access token from an authorization server (client-credentials for services, authorization code for users) and sends it as a Bearer token. JWT is a signed token format (header.payload.signature) carrying claims like user ID, roles and expiry.</div></div>
+<div class="qa"><div class="q">What is API contract testing?</div><div class="a">Verifying the API matches its agreed contract – endpoints, fields, types, status codes. Done with JSON schema validation against the OpenAPI spec, or consumer-driven contracts with Pact so a provider change that breaks a consumer is caught before release.</div></div>
+<div class="qa"><div class="q">How do you test an API when a dependent service isn't ready?</div><div class="a">Mock or stub it – WireMock, Postman mock server or a service-virtualisation tool – returning success and failure responses, so I can test my API's behaviour including timeouts and errors from the dependency.</div></div>
+<div class="qa"><div class="q">How do you test pagination?</div><div class="a">First page, middle, last page, page beyond the last (empty list), page size limits (0, max, max+1), negative/non-numeric values, total-count metadata, no duplicates or missing items across pages, consistent sort order.</div></div>
+<div class="qa"><div class="q">What are common API security tests?</div><div class="a">Missing/expired/tampered tokens, role checks, BOLA/IDOR (changing IDs to access others' data), mass assignment, injection in parameters and body, rate limiting, sensitive data in responses or errors, HTTPS only, CORS. Reference: OWASP API Security Top 10.</div></div>
+<div class="qa"><div class="q">REST vs SOAP vs GraphQL?</div><div class="a">REST: style, many endpoints, JSON, status codes. SOAP: strict XML protocol with WSDL, built-in WS-Security, common in banking/legacy. GraphQL: one endpoint, client queries exactly the fields it needs; errors often come with HTTP 200 inside an <code>errors</code> array.</div></div>
+
+<h3>D.2 Postman</h3>
+<div class="qa"><div class="q">How do you chain requests in Postman?</div><div class="a">In the Tests script of the first request, read the value (<code>pm.response.json().token</code>) and save it with <code>pm.environment.set("token", …)</code>; the next requests use <code>{{token}}</code>.</div></div>
+<div class="qa"><div class="q">Pre-request script vs Tests?</div><div class="a">Pre-request runs before sending (generate data, timestamps, fetch token); Tests run after the response (assertions, save variables).</div></div>
+<div class="qa"><div class="q">How do you run Postman collections in CI?</div><div class="a">Export the collection and environment and run them with Newman (<code>newman run … -e … -d data.csv -r junit,htmlextra</code>) in Jenkins or GitHub Actions; publish the JUnit/HTML report.</div></div>
+<div class="qa"><div class="q">Postman vs REST Assured – when to use which?</div><div class="a">Postman is great for exploring, manual testing, quick collections and sharing with developers. REST Assured is better for a maintainable, version-controlled automation framework – complex logic, reuse, POJOs, data-driven tests, parallel runs and integration with UI tests in the same Java project.</div></div>
+
+<h3>D.3 REST Assured</h3>
+<div class="qa"><div class="q">Explain given / when / then.</div><div class="a"><code>given()</code> sets up the request (base URI, headers, auth, params, body), <code>when()</code> sends it with a method (get/post…), <code>then()</code> validates the response (status, body, headers, time). <code>extract()</code> pulls values out for later use.</div></div>
+<div class="qa"><div class="q">How do you handle a token that expires?</div><div class="a">A TokenManager that logs in once, caches the token with its expiry and refreshes it shortly before expiry, synchronised for parallel threads; the RequestSpecification gets the token from it.</div></div>
+<div class="qa"><div class="q">What are RequestSpecification and ResponseSpecification?</div><div class="a">Reusable request/response templates built with RequestSpecBuilder/ResponseSpecBuilder – base URI, headers, content type, filters, common expectations – so tests stay short and consistent.</div></div>
+<div class="qa"><div class="q">What is serialization and deserialization?</div><div class="a">Serialization converts a Java object (POJO) into JSON for the request; deserialization converts the JSON response into a Java object (<code>response.as(User.class)</code>). REST Assured uses Jackson or Gson.</div></div>
+<div class="qa"><div class="q">How do you validate a JSON schema?</div><div class="a">Add the json-schema-validator module, keep schemas in resources, and assert <code>.body(matchesJsonSchemaInClasspath("schemas/user-schema.json"))</code>.</div></div>
+<div class="qa"><div class="q">JsonPath – how do you get a value from a nested array?</div><div class="a"><code>response.jsonPath().getString("data[0].email")</code>, all values with <code>getList("data.email")</code>, filter with GPath <code>data.find { it.id == 2 }.email</code>.</div></div>
+<div class="qa"><div class="q">How do you validate response time?</div><div class="a"><code>.then().time(lessThan(2000L))</code> or <code>response.getTime()</code>; for real performance use JMeter or k6 – single-request timing is only a sanity check.</div></div>
+<div class="qa"><div class="q">How do you upload a file? Send form data? Handle HTTPS certificates in test envs?</div><div class="a"><code>.multiPart("file", new File(path))</code>; <code>.formParam("k","v")</code> with URL-encoded content type; <code>.relaxedHTTPSValidation()</code> only for test environments with self-signed certificates.</div></div>
+<div class="qa"><div class="q">How do you log requests only on failure?</div><div class="a"><code>.log().ifValidationFails()</code> on request and response, or a global <code>RestAssured.enableLoggingOfRequestAndResponseIfValidationFails()</code>; with Allure the filter attaches both anyway.</div></div>
+<div class="qa"><div class="q">How do you run API tests in parallel safely?</div><div class="a">TestNG <code>parallel="classes"</code> or methods, new specs per request (no shared mutable static state), thread-safe token cache, unique data per test, independent tests with their own cleanup.</div></div>
+<div class="qa"><div class="q">How do you verify data in the database after an API call?</div><div class="a">A small JDBC utility (or a DB client in the framework) runs a SELECT using the ID from the response and compares fields; credentials from environment variables; read-only user.</div></div>
+<div class="qa"><div class="q">How do you combine API and UI tests?</div><div class="a">Use APIs for setup and cleanup (create user/order by API, verify in the UI) – faster and more stable UI tests. In Playwright the <code>request</code> fixture does the same; in a Java Selenium framework I call the REST Assured clients.</div></div>
+
+<h3>D.4 Java programs on API response data (live-coding favourites)</h3>
+<pre>List&lt;User&gt; users = res.jsonPath().getList("data", User.class);
+
+<span class="c">// 1. Verify the list is sorted by name (ascending)</span>
+List&lt;String&gt; names = users.stream().map(User::getName).toList();
+List&lt;String&gt; sorted = new ArrayList&lt;&gt;(names);
+Collections.sort(sorted);
+Assert.assertEquals(names, sorted);
+
+<span class="c">// 2. Find duplicate emails</span>
+Set&lt;String&gt; seen = new HashSet&lt;&gt;();
+List&lt;String&gt; duplicates = users.stream().map(User::getEmail).filter(e -> !seen.add(e)).toList();
+Assert.assertTrue(duplicates.isEmpty(), "Duplicates: " + duplicates);
+
+<span class="c">// 3. Count users per role</span>
+Map&lt;String, Long&gt; perRole = users.stream()
+        .collect(Collectors.groupingBy(User::getRole, Collectors.counting()));
+
+<span class="c">// 4. Find the user with the highest id</span>
+User newest = users.stream().max(Comparator.comparing(User::getId)).orElseThrow();
+
+<span class="c">// 5. All emails are valid</span>
+Pattern email = Pattern.compile("^[\\w.+-]+@[\\w-]+\\.[\\w.]+$");
+users.forEach(u -> Assert.assertTrue(email.matcher(u.getEmail()).matches(), u.getEmail()));
+
+<span class="c">// 6. Read a JSON test-data file into POJOs (Jackson)</span>
+ObjectMapper mapper = new ObjectMapper();
+List&lt;User&gt; testUsers = mapper.readValue(new File("src/test/resources/testdata/users.json"),
+                                        new TypeReference&lt;List&lt;User&gt;&gt;() {});
+
+<span class="c">// 7. Same without POJOs – plain JsonPath</span>
+List&lt;Integer&gt; ids = res.jsonPath().getList("data.id");
+int total = ids.stream().mapToInt(Integer::intValue).sum();
+boolean allActive = res.jsonPath().getList("data.active", Boolean.class).stream().allMatch(b -> b);</pre>
+
+<h3>D.5 Last-15-minutes revision sheet</h3>
+<table>
+<tr><th>Topic</th><th>One-liner</th></tr>
+<tr><td>API / REST</td><td>Contract between systems / stateless, resource URLs, HTTP methods, status codes, JSON.</td></tr>
+<tr><td>Request</td><td>Method + URL (base, path, path params, query params) + headers + body.</td></tr>
+<tr><td>Methods</td><td>GET read · POST create · PUT replace · PATCH partial · DELETE remove. Idempotent: GET, PUT, DELETE.</td></tr>
+<tr><td>Status codes</td><td>200 OK · 201 Created · 204 No Content · 400 · 401 · 403 · 404 · 409 · 415 · 422 · 429 · 500 · 502 · 503 · 504.</td></tr>
+<tr><td>Auth</td><td>Basic, API key, Bearer, OAuth 2.0 (client credentials / auth code), JWT = header.payload.signature.</td></tr>
+<tr><td>What to test</td><td>Status, body, schema, headers, persistence, negative, boundary, auth, security (IDOR), performance.</td></tr>
+<tr><td>Postman</td><td>Collections, environments, pre-request/tests scripts, chaining with pm.environment.set, runner + CSV, Newman.</td></tr>
+<tr><td>REST Assured</td><td>given → when → then → extract; Hamcrest; JsonPath/GPath; POJOs (Jackson); schema validator; specs.</td></tr>
+<tr><td>Framework</td><td>Config → specs → TokenManager → clients → models/factory → tests (TestNG groups, DataProvider) → Jenkins + Allure.</td></tr>
+<tr><td>Extras</td><td>WireMock (mocks), Pact (contracts), JDBC (DB checks), JMeter (load), OWASP API Top 10.</td></tr>
+</table>
+
+<div class="box"><b>Practice plan (≈ 4 hours):</b> 1) Read Part A and do the status-code table from memory (40 min). 2) In Postman, build a collection against a free practice API such as <i>restful-booker.herokuapp.com</i> (has auth token + full CRUD) or <i>jsonplaceholder.typicode.com</i> (read-only fake data): environment, token chaining, tests, CSV run, then Newman (60 min). 3) Create the Maven project, add dependencies and write the C.2 tests against the same API (60 min). 4) Refactor into the C.10 framework: ConfigManager, SpecFactory, a client, POJO, factory, BaseTest (60 min). 5) Read Part D aloud (20 min).</div>
+
+</body></html>
