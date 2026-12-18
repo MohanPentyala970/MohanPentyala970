@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>AI Quality, LLM Red-Teaming &amp; Profile Upgrade – Interview Prep</title>
+<link rel="stylesheet" href="style.css"></head><body>
+
+<div class="cover">
+<div class="kicker">Interview prep book · 05</div>
+<h1>AI Quality &amp;<br><em style="font-style:normal;color:#5eead4">LLM Red-Teaming</em> <em style="font-style:normal;color:#f0abfc">+ Profile</em></h1>
+<div class="lead">The target profile is "the person who makes GenAI safe, secure and trustworthy before production". This book teaches every item in it – red-teaming, OWASP LLM Top 10, EU AI Act, hallucination and bias evaluation, cost, RAG and agent metrics, quality gates – with configs and code, and ends by rewriting your LinkedIn profile around it.</div>
+<div class="chips"><span>🔓 Red-teaming</span><span>🛡️ OWASP LLM Top 10</span><span>⚖️ EU AI Act</span><span>🎯 Hallucination &amp; bias</span><span>💰 Cost vs quality</span><span>📊 RAG &amp; agents</span><span>🤝 Quality gates</span><span>💼 LinkedIn rewrite</span></div>
+<div class="tiles">
+<div class="tile"><div class="e">🗺️</div><b>Profile decoded</b><small>What each line means, and where you already stand</small></div>
+<div class="tile"><div class="e">🔓</div><b>Attack your own bot</b><small>Prompt injection, jailbreaks, PII leakage – Promptfoo red-team config</small></div>
+<div class="tile"><div class="e">⚖️</div><b>EU AI Act for QE</b><small>Risk tiers, high-risk duties and the evidence QE provides</small></div>
+<div class="tile"><div class="e">📊</div><b>Measure quality</b><small>Faithfulness, retrieval precision, bias, cost per conversation</small></div>
+<div class="tile"><div class="e">🚦</div><b>Quality gates</b><small>Thresholds, owners, risk tolerance, BDD scenarios</small></div>
+<div class="tile"><div class="e">💼</div><b>Your new profile</b><small>Headline, About, skills, Featured projects, 30-day proof plan</small></div>
+</div>
+<div class="road"><span>🗺️ Decode</span><i>➜</i><span>🔓 Red-team</span><i>➜</i><span>⚖️ Comply</span><i>➜</i><span>📊 Evaluate</span><i>➜</i><span>🚦 Gate</span><i>➜</i><span>💼 Rebrand</span><i>➜</i><span>🎤 Interview</span></div>
+<div class="by">Prepared for Mohan Pentyala · AI QE · 13+ years · Configs and code are examples against a demo chatbot – adapt targets, models and thresholds to the real system. Not legal advice: confirm EU AI Act dates with your compliance team.</div>
+</div>
+
+<h1>What's inside</h1>
+<div class="box go"><b>How to use this book:</b> chapter 1 shows the gap between that profile and yours. Chapters 2–7 close the gap topic by topic – each has theory, a config or code you can run, and a ✅ quiz. Chapter 8 rewrites your LinkedIn profile, chapter 9 builds the GitHub proof that backs it up, chapters 10–11 are interview Q&amp;A and revision.</div>
+<div class="box warn"><b>One rule before you start:</b> use that profile as a <i>map of skills</i>, not as text to copy. Numbers like "50+ attack categories" or "30% cost reduction" are that person's. Put a number on your profile only when you measured it yourself – interviewers always ask "how did you measure that?".</div>
+<div class="toc-grid">
+<div class="toc-item t2"><div class="n">1</div><div><b>The target profile decoded</b><small>Keywords · what each claim means · your gap map</small></div></div>
+<div class="toc-item t3"><div class="n">2</div><div><b>LLM security &amp; red-teaming</b><small>Attack categories · OWASP LLM Top 10 (2025) · Promptfoo red-team · PII tests</small></div></div>
+<div class="toc-item t4"><div class="n">3</div><div><b>EU AI Act for QE engineers</b><small>Risk tiers · high-risk duties · evidence QE provides · timeline</small></div></div>
+<div class="toc-item t5"><div class="n">4</div><div><b>Hallucination, bias, accuracy &amp; cost</b><small>Metrics · multi-LLM comparison · bias pairs · cost per conversation</small></div></div>
+<div class="toc-item t6"><div class="n">5</div><div><b>RAG &amp; agentic evaluation</b><small>Component vs end-to-end · DeepEval · golden datasets · agent metrics</small></div></div>
+<div class="toc-item t7"><div class="n">6</div><div><b>Quality gates &amp; cross-functional alignment</b><small>Thresholds · owners · risk tolerance · BDD · sign-off</small></div></div>
+<div class="toc-item t8"><div class="n">7</div><div><b>Technical toolkit quick guide</b><small>Promptfoo · LangChain · red-team tools · BDD · multi-LLM</small></div></div>
+<div class="toc-item t1"><div class="n">8</div><div><b>Your new LinkedIn profile</b><small>Headline · About · skills · experience bullets · Featured</small></div></div>
+<div class="toc-item t2"><div class="n">9</div><div><b>Proof portfolio: GitHub lab + 30 days</b><small>Repo structure · weekly plan · what to post</small></div></div>
+<div class="toc-item t3"><div class="n">10</div><div><b>Interview Q&amp;A</b><small>🟢 basics · 🟡 practice · 🔴 lead level</small></div></div>
+<div class="toc-item t4"><div class="n">11</div><div><b>Last-15-minutes revision</b><small>One-liners · numbers to know · self-check</small></div></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 class="page" data-n="1">The target profile decoded</h2>
+<div class="opener"><span>⏱ 15 min</span><span>🗺️ know where you stand</span><span>🔍 recruiter keywords</span></div>
+<div class="learn"><ul><li>explain each line of the profile in plain words,</li><li>list the keywords recruiters search for in AI-QE roles,</li><li>see which items you already have proof for and which you must build.</li></ul></div>
+
+<h3>1.1 The profile in one picture</h3>
+<p>The whole profile is built on one sentence: <b>"ensuring GenAI systems are safe, secure and trustworthy before they reach production."</b> Everything else is a way to prove that sentence:</p>
+<div class="flow">
+  <div class="node">🔓 Attack it<br><small>red-teaming, OWASP</small></div><div class="arrow">➜</div>
+  <div class="node">📊 Measure it<br><small>hallucination, bias, RAG metrics</small></div><div class="arrow">➜</div>
+  <div class="node">⚖️ Govern it<br><small>EU AI Act, risk tolerance</small></div><div class="arrow">➜</div>
+  <div class="node">🚦 Gate it<br><small>quality gates, sign-off</small></div>
+</div>
+
+<h3>1.2 Line by line – what it means and what you'd have to show</h3>
+<table>
+<tr><th>Profile item</th><th>What it really means</th><th>What an interviewer will ask you to show</th></tr>
+<tr><td>🔓 LLM security &amp; red-teaming</td><td>Attacking the chatbot like a hacker would – prompt injection, jailbreaks, data leakage – in many attack categories, mapped to OWASP LLM Top 10</td><td>A red-team plan, a config (Promptfoo red-team), findings with severity, how you retested fixes</td></tr>
+<tr><td>🛡️ PII leakage eliminated</td><td>Proving the bot never reveals personal data (its own users', other users', training data)</td><td>PII test cases, detectors (regex + LLM judge), guardrail retest</td></tr>
+<tr><td>⚖️ EU AI Act, high-risk</td><td>Knowing which AI systems are "high-risk" and what evidence they need: risk management, logging, accuracy/robustness tests, human oversight</td><td>How your test reports become compliance evidence</td></tr>
+<tr><td>🎯 Hallucination, bias, factual accuracy</td><td>Systematic evaluation with metrics and thresholds, not "it looked fine"</td><td>Metrics, datasets, LLM-as-judge rubrics, bias test pairs</td></tr>
+<tr><td>💰 Reduced model cost 30%</td><td>Comparing models/prompts on quality <i>and</i> cost, then switching to the cheaper option without losing quality</td><td>Cost-per-conversation maths + the eval that proved quality held</td></tr>
+<tr><td>📊 RAG component + end-to-end evaluation</td><td>Testing the retriever and the generator separately, then the full answer</td><td>Retrieval precision/recall, faithfulness, answer relevancy, a golden dataset</td></tr>
+<tr><td>🤖 Agentic systems</td><td>Testing AI that calls tools and takes actions</td><td>Tool correctness, task completion, safety of actions</td></tr>
+<tr><td>🤝 Cross-functional alignment</td><td>Agreeing with product, legal/compliance and engineering what "good enough" means before release</td><td>A quality-gate table with thresholds, owners and risk tolerance</td></tr>
+<tr><td>🧰 Toolkit</td><td>Promptfoo, LangChain, OWASP LLM testing, red-team frameworks, BDD, RAG eval, EU AI Act, OpenAI vs Claude vs Gemini comparison</td><td>Hands-on with at least Promptfoo + one red-team tool + one RAG eval library</td></tr>
+</table>
+
+<h3>1.3 Your gap map</h3>
+<p class="muted">Based on what your resume already says. ✅ = you have real proof · 🟡 = partly · 🔴 = build it in the next 30 days (chapter 9).</p>
+<table>
+<tr><th>Area</th><th>Where you stand</th><th>Your existing proof</th><th>To build</th></tr>
+<tr><td>LLM evaluation with Promptfoo / DeepEval</td><td>✅</td><td>Release evals with baselines; LLM-as-judge rubrics</td><td>Add numbers: test count, pass-rate change, defects found</td></tr>
+<tr><td>Agentic / MCP testing</td><td>✅</td><td>MCP server testing over stdio and HTTP/SSE; "file writes in Plan mode" defect; inconsistent tool use across models</td><td>Write it up as a case study (chapter 8)</td></tr>
+<tr><td>Multi-LLM comparison</td><td>🟡</td><td>Cross-model tool-use findings</td><td>One Promptfoo comparison with quality + cost + latency (chapter 4)</td></tr>
+<tr><td>RAG evaluation</td><td>🟡</td><td>Regression Intelligence POC (RAG + LLM picks tests per merge request)</td><td>Component-level metrics on a small RAG app (chapter 5)</td></tr>
+<tr><td>Red-teaming / OWASP LLM Top 10</td><td>🔴</td><td>Security mindset from functional testing</td><td>Promptfoo red-team run on a demo bot, findings report (chapter 2)</td></tr>
+<tr><td>PII leakage testing</td><td>🔴</td><td>—</td><td>PII test suite + guardrail retest (chapter 2)</td></tr>
+<tr><td>EU AI Act</td><td>🔴</td><td>—</td><td>Learn the risk tiers and map your test evidence (chapter 3)</td></tr>
+<tr><td>Bias testing</td><td>🔴</td><td>—</td><td>Counterfactual pair tests (chapter 4)</td></tr>
+<tr><td>Cost optimisation</td><td>🟡</td><td>Model comparisons</td><td>Cost-per-conversation sheet (chapter 4)</td></tr>
+<tr><td>Quality gates / stakeholder alignment</td><td>✅</td><td>13+ years of release sign-offs; Jenkins 80% regression cut</td><td>Translate to AI gates (chapter 6)</td></tr>
+<tr><td>BDD</td><td>✅</td><td>SpecFlow/Reqnroll and Gherkin experience</td><td>Write AI quality scenarios in Gherkin (chapter 6)</td></tr>
+</table>
+<div class="box"><b>Good news:</b> the hardest part of that profile – evaluating AI systems with Promptfoo/DeepEval and testing agents – is already on your resume. The red-teaming, PII and EU AI Act parts can be learned and demonstrated in about 30 days.</div>
+
+<h3>1.4 Keywords recruiters search for</h3>
+<div class="cards three">
+<div class="card"><b>Security</b>LLM red-teaming · prompt injection · jailbreak · OWASP LLM Top 10 · PII leakage · guardrails · AI security testing</div>
+<div class="card"><b>Evaluation</b>LLM evaluation · hallucination detection · RAG evaluation · faithfulness · LLM-as-judge · golden dataset · eval-driven development</div>
+<div class="card"><b>Governance</b>EU AI Act · Responsible AI · AI risk management · NIST AI RMF · AI quality gates · model governance</div>
+<div class="card"><b>Tools</b>Promptfoo · DeepEval · RAGAS · LangChain · LangSmith / Langfuse · PyRIT · garak</div>
+<div class="card"><b>Systems</b>RAG · agentic AI · MCP · tool calling · multi-agent · vector DB</div>
+<div class="card"><b>Classic QE</b>Playwright · TypeScript · REST API · BDD · CI/CD · test strategy · 13+ years</div>
+</div>
+
+<div class="quiz"><div class="qh">Test yourself – chapter 1</div><ol>
+<li>In one sentence, what is this profile's core promise?</li>
+<li>Name the four verbs that prove it.</li>
+<li>Which three areas are your 🔴 gaps?</li></ol>
+<div class="ans">1 GenAI systems are safe, secure and trustworthy before production. 2 attack, measure, govern, gate. 3 red-teaming/OWASP + PII leakage, EU AI Act, bias testing.</div></div>

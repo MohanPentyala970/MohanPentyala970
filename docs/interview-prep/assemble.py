@@ -59,4 +59,5 @@ shared_qa = shared_qa.replace("Postman vs REST Assured", "Postman vs RestSharp")
     "RestSharp + NUnit is better for a maintainable, version-controlled automation framework – complex logic, reuse, typed models, data-driven tests, parallel runs and integration with Selenium C# UI tests in the same solution.")
 (OUT / "04-api-testing-csharp-restsharp.html").write_text(
     read("04a.part") + theory + b + read("03c.part") + read("04c.part") + read("04d.part") + shared_qa + read("04e.part"))
-print("assembled 01-04")
+(OUT / "05-ai-quality-redteaming-profile.html").write_text(vivid(cat("05a.part", "05b.part", "05c.part", "05d.part")))
+print("assembled 01-05")

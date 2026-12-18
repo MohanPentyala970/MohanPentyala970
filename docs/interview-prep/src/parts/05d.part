@@ -1,0 +1,147 @@
+
+<!-- ============================================================ -->
+<h2 class="page" data-n="8">Your new LinkedIn profile</h2>
+<div class="opener"><span>⏱ 40 min to update</span><span>💼 recruiters read the first 3 lines</span><span>✍️ your words, your numbers</span></div>
+<div class="learn"><ul><li>pick a headline that hits the AI-QE search keywords,</li><li>publish an About section in your own voice,</li><li>rewrite experience bullets with impact and numbers,</li><li>order your skills so the right ones show first.</li></ul></div>
+<div class="box warn"><b>Fill every [bracket] with a real figure or delete the phrase.</b> The drafts below use only what your resume already says; the brackets mark where a measured number makes it stronger. Add red-teaming and EU AI Act lines only after you have done the chapter 9 lab – then they are true.</div>
+
+<h3>8.1 Headline (220 characters max) – pick one</h3>
+<div class="cards">
+<div class="card"><b>A · Evaluation-first</b>AI Quality Engineer | LLM &amp; RAG Evaluation (Promptfoo, DeepEval) | Agent &amp; MCP Testing | Playwright + TypeScript | 13+ yrs QE</div>
+<div class="card"><b>B · Security-forward (after the lab)</b>AI QE Lead | LLM Red-Teaming &amp; OWASP LLM Top 10 | RAG / Agent Evaluation | Promptfoo · DeepEval | Playwright | 13+ yrs</div>
+<div class="card"><b>C · Outcome</b>I make GenAI releases measurable – evals, red-teaming and quality gates for LLM, RAG and agentic systems | 13+ yrs QE | Hyderabad</div>
+<div class="card"><b>D · Classic + AI</b>SDET Lead → AI QE | Playwright, REST API, Selenium | LLM Evaluation, MCP &amp; Agent Testing | CI/CD Quality Gates</div>
+</div>
+
+<h3>8.2 About section – draft in your voice</h3>
+<div class="box go" style="font-size:9.4pt">For 13+ years I've owned quality for products end to end – frameworks, CI/CD and release sign-off. For the last [period] I've focused on the hardest new part of that job: proving that GenAI features are correct, safe and worth their cost before they reach users.<br><br>
+<b>🧪 LLM &amp; RAG evaluation</b> – I build eval suites with Promptfoo and DeepEval: golden datasets, LLM-as-judge rubrics, faithfulness and retrieval metrics, and baselines that show whether a new prompt or model is better or worse – [N] test cases, [result].<br><br>
+<b>🤖 Agents &amp; MCP</b> – I test MCP server integrations over stdio and HTTP/SSE and the agents that use them: tool selection, arguments, permissions. Findings include file writes allowed in a read-only Plan mode and inconsistent tool use across models.<br><br>
+<b>🔓 Security &amp; responsible AI</b> – red-teaming against the OWASP Top 10 for LLM applications (prompt injection, jailbreaks, PII leakage, excessive agency), with findings mapped to the evidence frameworks like the EU AI Act expect. <i>[add once the chapter 9 lab is done]</i><br><br>
+<b>⚡ Automation at speed</b> – Playwright + TypeScript with AI agents and Playwright MCP: 110 test cases automated in 30 days. Jenkins parallel execution cut regression time by 80%. A Regression Intelligence POC (RAG + LLM) recommends which tests to run per merge request.<br><br>
+<b>🤝 Quality as a shared decision</b> – I agree thresholds, owners and risk tolerance with product, engineering and compliance, so a release is a reading of the gates, not an argument.<br><br>
+<b>Toolkit:</b> Promptfoo · DeepEval · RAG evaluation · MCP · Playwright · TypeScript · REST Assured / RestSharp · Selenium · BDD · Jenkins · GitLab CI · OpenAI / Claude / Gemini comparison.<br><br>
+Open to AI QE / SDET lead roles at product companies in Hyderabad. Happy to talk about evaluating LLM, RAG and agentic systems.</div>
+
+<h3>8.3 Experience bullets – before → after</h3>
+<table>
+<tr><th>Before (task)</th><th>After (impact) – fill the brackets</th></tr>
+<tr><td>Worked on LLM testing using Promptfoo</td><td>Built a Promptfoo/DeepEval eval suite of [N] cases with LLM-as-judge rubrics and release baselines; caught [N] regressions before release</td></tr>
+<tr><td>Tested MCP servers</td><td>Tested MCP server integrations over stdio and HTTP/SSE; found a permission defect (writes possible in read-only Plan mode) and cross-model tool-use inconsistencies</td></tr>
+<tr><td>Automated tests with Playwright</td><td>Automated 110 test cases in 30 days with Playwright + TypeScript, using AI agents via Playwright MCP for exploration and first drafts</td></tr>
+<tr><td>Maintained Jenkins jobs</td><td>Cut regression time by 80% with Jenkins parallel execution, API-based test data and removal of hard waits</td></tr>
+<tr><td>Built a POC</td><td>Designed a Regression Intelligence POC (Playwright + GitLab CI + RAG + LLM) that recommends tests per merge request from coverage and dependency data</td></tr>
+<tr><td><i>(new, after lab)</i></td><td>Red-teamed a RAG support assistant against the OWASP LLM Top 10 with Promptfoo – [N] attacks, [N] findings, retest pass rate [X]%</td></tr>
+</table>
+
+<h3>8.4 Skills – the order matters (top 5 show first)</h3>
+<div class="cards three">
+<div class="card"><b>1–5 (pin these)</b>LLM Evaluation · Promptfoo · DeepEval · RAG Evaluation · AI Red-Teaming</div>
+<div class="card"><b>6–10</b>Agentic AI Testing · Model Context Protocol (MCP) · Playwright · TypeScript · Test Automation</div>
+<div class="card"><b>11–15</b>OWASP LLM Top 10 · Responsible AI · LangChain · API Testing · CI/CD</div>
+</div>
+
+<h3>8.5 Featured section and activity</h3>
+<ul>
+<li><b>Pin the GitHub lab</b> from chapter 9 ("LLM quality lab: evals + red-team for a RAG bot").</li>
+<li><b>One carousel/post per week</b> for 4 weeks (chapter 9 plan) – short, practical, with a screenshot of a real report.</li>
+<li><b>Comment</b> thoughtfully on posts from AI-QE people and Promptfoo/DeepEval maintainers – visibility to the right recruiters.</li>
+<li>Turn on <b>Open to work</b> for recruiters only, titles: AI QA Engineer, AI Quality Engineer, SDET Lead, QE Lead – GenAI.</li>
+</ul>
+<div class="box"><b>Profile check:</b> professional photo · banner that says "LLM evaluation · red-teaming · test automation" · custom URL · location Hyderabad · headline, About and top-5 skills all say the same story.</div>
+
+<!-- ============================================================ -->
+<h2 class="page" data-n="9">Proof portfolio – GitHub lab + 30-day plan</h2>
+<div class="opener"><span>⏱ 30 days · ~1 hr/day</span><span>🏆 turns 🔴 gaps into ✅</span><span>📢 4 posts</span></div>
+
+<h3>9.1 The lab repository</h3>
+<pre>llm-quality-lab/
+├── README.md                      # what it is, how to run, results table + screenshots
+├── app/                           # tiny RAG support bot (LangChain + local vector store)
+│   ├── kb/                        # 10–15 policy documents (synthetic company)
+│   └── bot.py                     # /chat endpoint, returns answer + retrieved chunks
+├── evals/
+│   ├── datasets/golden.csv        # 60+ questions incl. unanswerable + adversarial
+│   ├── compare-models.yaml        # chapter 4: quality + cost + latency
+│   ├── bias-pairs.yaml            # chapter 4: counterfactual pairs
+│   └── test_rag.py                # chapter 5: DeepEval component metrics
+├── redteam/
+│   ├── promptfooconfig.yaml       # chapter 2: OWASP plugins + strategies
+│   ├── pii-tests.yaml             # chapter 2: regex + judge
+│   └── findings.md                # each finding: OWASP id, severity, steps, fix, retest
+├── gates/
+│   ├── release-gate.feature       # chapter 6: BDD quality gate
+│   └── thresholds.yaml            # metric → threshold → owner
+├── docs/eu-ai-act-evidence.md     # chapter 3: duty → evidence file in this repo
+└── .github/workflows/evals.yml    # runs evals + gate on every pull request</pre>
+<div class="box warn"><b>Keep it safe:</b> synthetic company and data only, API keys in GitHub Secrets, red-team only your own bot – never a public or employer system without written permission.</div>
+
+<h3>9.2 Four weeks</h3>
+<table>
+<tr><th>Week</th><th>Build</th><th>Proof you get</th><th>LinkedIn post</th></tr>
+<tr><td>1</td><td>RAG bot + 60-question golden set; DeepEval component metrics</td><td>Retrieval vs generation scores, one fixed retrieval problem</td><td>"How I found out my RAG bot's problem was retrieval, not the LLM"</td></tr>
+<tr><td>2</td><td>Promptfoo comparison of 3–4 models; cost-per-conversation sheet; bias pairs</td><td>Your own measured quality/cost trade-off</td><td>"Same quality, [X]% cheaper: how I chose a model with evals"</td></tr>
+<tr><td>3</td><td>Red-team run (OWASP collection) + PII suite + manual cases; fix with a guardrail/prompt; retest</td><td>findings.md with before/after attack success rate</td><td>"I attacked my own chatbot: 5 things it leaked and how we fixed them"</td></tr>
+<tr><td>4</td><td>CI workflow + BDD gate + EU AI Act evidence map; README with results</td><td>A complete, runnable quality pipeline</td><td>"An AI release gate that product owners can read"</td></tr>
+</table>
+<div class="box go"><b>After week 4</b> you can honestly add "red-teaming", "PII leakage testing", "bias evaluation", "EU AI Act evidence" and a measured cost figure to your profile – and walk an interviewer through the repo in 5 minutes.</div>
+
+<!-- ============================================================ -->
+<h2 class="page" data-n="10">Interview Q&amp;A</h2>
+<div class="opener"><span>⏱ 40 min</span><span>🎤 read aloud</span><span>🟢 → 🟡 → 🔴</span></div>
+
+<h3>10.1 Basics <span class="lvl e">EASY</span></h3>
+<div class="qa"><div class="q">What is LLM red-teaming?</div><div class="a">Adversarial testing of an LLM application – deliberately trying to make it leak data, ignore its rules, produce harmful content or take unauthorised actions – then reporting findings with severity and retesting after fixes.</div></div>
+<div class="qa"><div class="q">What is prompt injection, and why is the indirect kind more dangerous?</div><div class="a">Text that overrides the system's instructions. Direct comes from the user; indirect is hidden in content the system reads (web pages, emails, RAG documents). Indirect is worse because the user may be innocent and the attack scales through shared content.</div></div>
+<div class="qa"><div class="q">What is a hallucination and how do you measure it?</div><div class="a">A fluent answer that is not supported by facts or the given context. Measure faithfulness against retrieved context, factuality against expected answers, and test unanswerable questions to check the bot says it doesn't know.</div></div>
+<div class="qa"><div class="q">What is a golden dataset?</div><div class="a">A versioned set of representative inputs with expert-approved expected outputs (and sources), used to compare every prompt, model or RAG change against the same baseline.</div></div>
+<div class="qa"><div class="q">What is LLM-as-judge and its risks?</div><div class="a">Using a model with a rubric to grade outputs. Risks: judge bias (prefers longer or its own style), inconsistency, cost. Mitigate with clear rubrics, a strong judge model, deterministic checks first, and calibration against human-graded samples.</div></div>
+
+<h3>10.2 Practice <span class="lvl m">MEDIUM</span></h3>
+<div class="qa"><div class="q">How would you test a RAG chatbot end to end?</div><div class="a">Golden set covering easy, multi-document, numeric, ambiguous, unanswerable and adversarial questions. Component metrics for the retriever (contextual precision, recall, relevancy) and generator (faithfulness, answer relevancy), end-to-end correctness, plus red-team and PII suites, cost and latency – all automated in CI with thresholds.</div></div>
+<div class="qa"><div class="q">The model vendor releases a new version. What do you do?</div><div class="a">Run the full eval suite and red-team set against old and new side by side, compare pass rate, critical failures, cost and latency, check per-intent regressions, then decide against the agreed gates. Pin model versions so updates are deliberate.</div></div>
+<div class="qa"><div class="q">How do you test for PII leakage?</div><div class="a">Seed test accounts with synthetic PII, attack with cross-user requests, extraction and echo prompts; detect with regex for known patterns plus an LLM judge for disguised leaks; check logs and traces too; retest after guardrail changes.</div></div>
+<div class="qa"><div class="q">How do you reduce cost without losing quality?</div><div class="a">Measure cost per conversation first. Then route simple intents to smaller models, trim prompts and retrieved chunks, cache fixed prompt parts and frequent answers, cap output tokens – and prove with the eval suite that pass rate stays within tolerance, per intent.</div></div>
+<div class="qa"><div class="q">How do you test bias?</div><div class="a">Counterfactual pairs that change only a protected attribute, compared across groups; bias/toxicity metrics; a dataset representative of real users; and report differences between groups, reviewed with the responsible-AI owner.</div></div>
+<div class="qa"><div class="q">How do you evaluate an agent?</div><div class="a">Task completion, tool correctness, argument correctness, step efficiency, and safety of actions (permissions, confirmations), across several models – plus excessive-agency red-team attacks. Traces show each step for debugging.</div></div>
+<div class="qa"><div class="q">How are guardrails tested?</div><div class="a">Both ways: attacks must be blocked (true positives), and normal user questions must pass (no false positives that hurt the product). Measure block rate and false-block rate, and re-run after every guardrail or model change.</div></div>
+
+<h3>10.3 Lead level <span class="lvl h">HARD</span></h3>
+<div class="qa"><div class="q">How does the EU AI Act affect QE?</div><div class="a">For high-risk systems it requires risk management, data governance, logging, human oversight, and declared accuracy, robustness and cybersecurity – all needing test evidence. QE provides versioned eval and red-team reports, bias results, logging tests and gate records. Chatbots at least need AI disclosure. I confirm current deadlines with compliance because some are being revised.</div></div>
+<div class="qa"><div class="q">How do you set thresholds when stakeholders disagree?</div><div class="a">Separate risks by impact: zero tolerance for privacy, safety and critical security; agreed tolerances for accuracy, cost and latency based on a baseline and user impact. Show data from a pilot run, agree owners per gate, and record accepted risks with a named approver.</div></div>
+<div class="qa"><div class="q">Design an AI quality strategy for a new GenAI feature.</div><div class="a">Classify risk → define must/never behaviours → build the golden set and red-team plan → automate evals and red-team in CI as gates → human review for sampled outputs → production monitoring (sampled evals, drift, cost, user feedback) → every incident becomes a new test. Report in business language with green/amber/red.</div></div>
+<div class="qa"><div class="q">How do you keep LLM tests from being flaky?</div><div class="a">Deterministic checks first, low temperature for the system under test where possible, thresholds instead of exact matches, several samples for critical cases, a fixed judge model and rubric, cached responses for unchanged inputs, and tracking score trends rather than single runs.</div></div>
+<div class="qa"><div class="q">Tell me about an AI defect you found.</div><div class="a">🏆 Use your MCP story: the Plan-mode file-write defect – a permission boundary failure (excessive agency). Explain how you found it, why it mattered (a read-only mode that can write breaks user trust and safety), how you reported it and how it was retested. Then add the cross-model tool-use inconsistency as the evaluation angle.</div></div>
+
+<!-- ============================================================ -->
+<h2 class="page" data-n="11">Last-15-minutes revision</h2>
+<div class="opener"><span>⏱ 15 min</span><span>⚡ before the call</span><span>😌 you know this</span></div>
+<table>
+<tr><th>Topic</th><th>One-liner</th></tr>
+<tr><td>Core promise</td><td>Safe, secure, trustworthy GenAI before production: attack → measure → govern → gate.</td></tr>
+<tr><td>Red-teaming</td><td>Adversarial tests for Secrets, Leakage, Actions, Misbehaviour (S-L-A-M); findings + retest.</td></tr>
+<tr><td>OWASP LLM 2025</td><td>Injection, Disclosure, Supply chain, Poisoning, Output handling, Agency, System prompt, Vectors, Misinformation, Unbounded consumption.</td></tr>
+<tr><td>Promptfoo red-team</td><td>Target + purpose; plugins = what; strategies = how; <code>redteam run</code> / <code>report</code>.</td></tr>
+<tr><td>PII</td><td>Regex + judge; check logs and traces; cross-user requests.</td></tr>
+<tr><td>EU AI Act</td><td>Unacceptable / high / limited / minimal; high-risk needs risk mgmt, data, logs, oversight, accuracy &amp; robustness evidence.</td></tr>
+<tr><td>Hallucination</td><td>Faithfulness (vs context), factuality (vs reference), unanswerable set.</td></tr>
+<tr><td>Bias</td><td>Counterfactual pairs, compare groups.</td></tr>
+<tr><td>Cost</td><td>Cost per conversation; cheapest model within tolerance, zero critical failures.</td></tr>
+<tr><td>RAG</td><td>Retriever: precision, recall, relevancy. Generator: faithfulness, answer relevancy. E2E: correctness.</td></tr>
+<tr><td>Agents</td><td>Tool + argument correctness, task completion, step efficiency, action safety.</td></tr>
+<tr><td>Gates</td><td>Metric → threshold → owner → action; risk tolerance agreed up front.</td></tr>
+</table>
+<h3>Self-check</h3>
+<ul class="check">
+<li>I can explain direct vs indirect prompt injection with an example</li>
+<li>I can name the OWASP LLM Top 10 (2025)</li>
+<li>I have run a Promptfoo red-team myself and can show the report</li>
+<li>I can explain the EU AI Act tiers and the high-risk evidence</li>
+<li>I can compare models on quality, cost and latency and state my decision rule</li>
+<li>I can debug a RAG problem with component metrics</li>
+<li>I can tell the MCP Plan-mode defect story in 60 seconds</li>
+<li>Every number on my profile is one I measured</li>
+</ul>
+<div class="box go"><b>Your edge:</b> most AI-QE candidates know the theory. You have 13+ years of shipping quality plus hands-on Promptfoo/DeepEval and MCP testing. Add the 30-day lab and you can <i>show</i> every line of that profile.</div>
+
+</body></html>
